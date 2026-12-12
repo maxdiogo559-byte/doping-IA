@@ -3,7 +3,7 @@ services:
     name: doping-ai-maxdiogo559
     runtime: node
     plan: free
-    buildCommand: npm install --no-audit --no-fund && npm run build
+    buildCommand: npm install --include=dev --no-audit --no-fund && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
