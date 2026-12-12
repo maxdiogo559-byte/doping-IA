@@ -24,3 +24,26 @@ body{background:var(--bg);color:var(--text);background-image:none}
 .shell:has(.thread) .msg-body{font-size:14px}
 @media(max-width:700px){.sidebar{position:fixed;z-index:15;inset:0 auto 0 0;width:270px;box-shadow:10px 0 40px #0005;display:flex}.shell:not(.sidebar-hidden) .sidebar{display:flex}.sidebar-hidden .sidebar{display:none}.menu-toggle{display:grid}.mobile-brand{display:none}header{padding:0 12px}.content{padding:25px 13px 12px}.welcome{margin-top:12vh}.welcome h1{font-size:30px}.suggestions{grid-template-columns:1fr 1fr;gap:8px}.suggestions button{font-size:11px;padding:11px}.composer-wrap{width:calc(100% - 20px)}.settings-layout{grid-template-columns:1fr}.settings-tabs{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.settings-tabs button{white-space:nowrap;width:auto;flex-shrink:0}.settings-body{padding:18px}.settings-panel{max-height:92vh}.settings-head{padding:18px}.settings-footer{padding:12px}.brand{margin-bottom:20px}}
 @media(min-width:701px){.sidebar-hidden .sidebar{display:none}.sidebar-hidden .menu-toggle{display:grid}}
+
+
+/* Interface inspirada no Gemini: cabeçalho sempre acessível durante a rolagem */
+.main{min-width:0;position:relative}
+.main>header{
+ position:sticky;top:0;z-index:12;
+ background:color-mix(in srgb,var(--bg) 88%,transparent);
+ -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+ border-bottom:1px solid var(--line);
+}
+.header-actions{display:flex;align-items:center;gap:5px}
+.header-actions .icon-btn{
+ width:38px;height:38px;flex:0 0 38px;border-radius:50%;
+ color:var(--text);transition:background .18s ease,transform .18s ease;
+}
+.header-actions .icon-btn:hover{background:var(--surface);transform:translateY(-1px)}
+.header-actions .icon-btn svg{width:19px;height:19px}
+.mode-name{border-radius:20px;padding:8px 11px}
+@media(max-width:700px){
+ .main>header{height:56px;padding:0 10px}
+ .header-actions{gap:1px}
+ .header-actions .icon-btn{width:36px;height:36px;flex-basis:36px}
+}
