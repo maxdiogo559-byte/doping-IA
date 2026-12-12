@@ -5,18 +5,19 @@ export async function api(path, { body, form, signal } = {}) {
   if (path === "/api/chat" && body?.provider === "pollinations") {
     let response;
     try {
-      response = await fetch("https://text.pollinations.ai/openai", {
+      response = await fetch("https://text.pollinations.ai/v1/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "openai",
+          model: "openai-fast",
           messages: [
             { role: "system", content: body.system || "Você é Doping AI. Responda em português brasileiro." },
             ...(body.messages || []).slice(-24)
           ],
           temperature: 0.7,
           max_tokens: 1400,
-          stream: false
+          stream: false,
+          private: true
         }),
         signal
       });
