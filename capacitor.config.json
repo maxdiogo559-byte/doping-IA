@@ -1,0 +1,6 @@
+{
+  "appId": "com.doping.ai",
+  "appName": "Doping AI",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}
