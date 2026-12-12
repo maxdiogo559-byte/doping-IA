@@ -51,4 +51,4 @@ app.post("/api/research",async(req,res)=>{try{
  }catch(e){res.status(502).json({error:e.message||"Falha na pesquisa."})}});
 app.use("/api",(_req,res)=>res.status(404).json({error:"Rota não encontrada."}));
 const dist=path.join(here,"..","dist");app.use(express.static(dist));app.get("*",(_req,res)=>res.sendFile(path.join(dist,"index.html")));
-app.listen(port,()=>console.log("Doping AI API na porta "+port));
+app.listen(port,"0.0.0.0",()=>console.log("Doping AI API na porta "+port));
