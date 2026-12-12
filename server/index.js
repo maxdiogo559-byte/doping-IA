@@ -65,6 +65,10 @@ app.post("/api/vision",async(req,res)=>{try{
 
 app.post("/api/image",async(req,res)=>{try{
  const prompt=typeof req.body.prompt==="string"?req.body.prompt.trim():"";if(!prompt)return res.status(400).json({error:"Descreva a imagem."});
+ const styles={"Nenhum":"","Foto realista":"photorealistic, highly detailed","Aquarela":"watercolor painting","Desenho 3D":"3d render","Pixel art":"pixel art"};
+ const ratios={"1:1":[512,512],"16:9":[768,432],"9:16":[432,768]};
+ const ratio=ratios[req.body.ratio]||ratios["1:1"];const scale=req.body.scale===2?2:1;const steps=[15,25,35,50].includes(Number(req.body.steps))?Number(req.body.steps):25;
+ const finalPrompt=[prompt,styles[req.body.style]||""].filter(Boolean).join(", ").slice(0,1500);
  const headers={"Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"};
  const sr=await fetch("https://aihorde.net/api/v2/generate/async",{method:"POST",headers,body:JSON.stringify({prompt:finalPrompt,params:{width:ratio[0]*scale,height:ratio[1]*scale,steps,n:1,cfg_scale:7,sampler_name:"k_euler"},nsfw:false,censor_nsfw:true,r2:true,shared:false,slow_workers:true})});const job=await sr.json();if(!sr.ok||!job.id)throw Error(job.message||"A fila de imagens gratuitas está ocupada.");
  const until=Date.now()+240000;while(Date.now()<until){await new Promise(r=>setTimeout(r,3000));const cr=await fetch("https://aihorde.net/api/v2/generate/check/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const ck=await cr.json();if(!cr.ok)throw Error("Não foi possível consultar a geração.");if(ck.faulted)throw Error("O serviço gratuito não conseguiu gerar esta imagem.");if(ck.done){const rr=await fetch("https://aihorde.net/api/v2/generate/status/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const st=await rr.json();const url=st.generations?.[0]?.img;if(url)return res.json({image:url});throw Error("A geração terminou sem retornar uma imagem.");}}
