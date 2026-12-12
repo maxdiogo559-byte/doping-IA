@@ -103,3 +103,10 @@ body,.shell,.main{background:var(--bg);color:var(--text)}
  .overlay{padding:0;background:var(--bg);backdrop-filter:none}
  .content{padding-bottom:15px}
 }
+
+/* Functional control polish */
+.mode-name{border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.connector-tile{width:100%;color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .18s ease,transform .18s ease}
+.connector-tile:hover,.connector-tile:focus-visible{border-color:var(--accent);transform:translateY(-1px);outline:none}
+:root.small-text .msg-body,:root.small-text .settings-body{font-size:12px}
+:root.large-text .msg-body,:root.large-text .settings-body{font-size:17px}
