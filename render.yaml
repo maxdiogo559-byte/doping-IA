@@ -2,6 +2,7 @@ services:
   - type: web
     name: doping-ai-maxdiogo559
     runtime: node
+    region: ohio
     plan: free
     buildCommand: npm install --include=dev --no-audit --no-fund && npm run build
     startCommand: npm start
