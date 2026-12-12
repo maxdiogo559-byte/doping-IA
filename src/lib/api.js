@@ -1,4 +1,4 @@
-const API = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API = (import.meta.env.VITE_API_URL || "https://doping-ai-maxdiogo559.onrender.com").replace(/\/+$/, "");
 export async function api(path, { body, form, signal } = {}) {
   let response;
   try {
