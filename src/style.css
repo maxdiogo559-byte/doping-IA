@@ -49,3 +49,18 @@ body{background:var(--bg);color:var(--text);background-image:none}
 }
 
 .image-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 4px 10px;color:var(--muted);font-size:11px}.image-controls label{display:flex;align-items:center;gap:5px}.image-controls select{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:7px 9px;font:inherit;max-width:125px}@media(max-width:520px){.image-controls{gap:6px}.image-controls label{font-size:10px}.image-controls select{max-width:105px;padding:6px}}
+
+
+/* Prisma-inspired panels, connectors and accessibility */
+.connector-form{display:grid;gap:8px;padding:15px;border:1px dashed var(--line);border-radius:12px;margin:14px 0}
+.connector-form .setting-select,.settings-body>.setting-select{max-width:100%;width:100%}
+.connector-card{display:grid;gap:6px;padding:13px;margin:10px 0;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+.connector-card small{color:var(--muted);overflow-wrap:anywhere}
+.settings-body .setting-line{border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;background:var(--surface)}
+.settings-body .setting-line input[type=checkbox]{width:42px;height:22px;accent-color:var(--accent);cursor:pointer}
+.high-contrast{--line:#fff!important;--muted:#e7e7e7!important;--text:#fff!important}
+.high-contrast .settings-panel,.high-contrast .composer,.high-contrast .sidebar{border:2px solid #fff}
+.reduce-motion *, .reduce-motion *::before,.reduce-motion *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+:root{--chat-font:14px}
+.message .msg-body{font-size:var(--chat-font)}
+@media(max-width:700px){.settings-tabs{scrollbar-width:thin}.settings-body>.setting-select{max-width:100%}}
