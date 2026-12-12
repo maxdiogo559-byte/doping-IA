@@ -28,9 +28,11 @@ export default function App(){
     r=await api("/api/vision",{body:{image:attachment.dataUrl,prompt:t||"Descreva detalhadamente esta imagem. Responda em português brasileiro."}});
     setM([...next,{id:uid(),role:"assistant",content:r.answer||"Não consegui analisar esta imagem."}]);if(autoSpeak)speak(r.answer||"Não consegui analisar esta imagem.");ATT(null);
    }else if(wantsImage){
+    const imageMessageId=uid();
+    setM([...next,{id:imageMessageId,role:"assistant",content:"Gerando..."}]);
     r=await api("/api/image",{body:{prompt:t}});
     Pic(r.image);
-    setM([...next,{id:uid(),role:"assistant",content:"Imagem gerada! Ela aparece logo abaixo da conversa. Use o botão para baixar."}]);F(null);
+    setM(current=>current.map(item=>item.id===imageMessageId?{...item,content:"Imagem gerada! Ela aparece logo abaixo da conversa. Use o botão para baixar."}:item));F(null);
    }else if(mode==="research"){
     r=await api("/api/research",{body:{query:t}});
     let links=(r.results||[]).map(x=>"- ["+(x.title||"Fonte")+"]("+x.url+")").join("\n");
