@@ -32,7 +32,7 @@ app.post("/api/chat",async(req,res)=>{try{
    const answer=data.choices?.[0]?.message?.content||data.choices?.[0]?.text;
    if(!answer)throw new Error("O serviço gratuito retornou uma resposta vazia.");
    return res.json({answer,model:data.model||"openai-fast"});
-  }finally{clearTimeout(timer)}
+  }catch(err){console.warn("Provedor rápido indisponível; usando fila alternativa:",err.message)}finally{clearTimeout(timer)}
  }
  const headers={"Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"};
  const mr=await fetch("https://aihorde.net/api/v2/status/models?type=text&chat=true",{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});
