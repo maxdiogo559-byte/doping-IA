@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: doping-ai
+    name: doping-ai-maxdiogo559
     runtime: node
     plan: free
     buildCommand: npm install --no-audit --no-fund && npm run build
