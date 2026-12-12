@@ -1,29 +1,28 @@
 # Doping AI
 
-Aplicativo de assistente de IA com interface web e suporte a Android via Capacitor.
+Assistente de IA em português, com interface React/Vite e suporte a Android via Capacitor.
 
-## Requisitos
+## IA gratuita sem chave
+
+O modo inicial usa a API clássica pública do Pollinations para conversas, sem pedir chave ou cadastro ao usuário. Esse serviço é gratuito e limitado, pode ficar lento, impor limites ou mudar/descontinuar o endpoint legado. A disponibilidade não é garantida.
+
+As opções Gemini e OpenAI continuam disponíveis apenas quando o administrador configurar as respectivas chaves no servidor. O usuário final não precisa inserir nenhuma chave para usar o modo gratuito.
+
+## Desenvolvimento
+
 - Node.js 20 ou superior
-- Chaves de API válidas para os provedores de IA escolhidos
-
-## Instalação
-```bash
-npm install
-cp .env.example .env
-npm run dev
-```
-
-Configure as variáveis do arquivo `.env` com suas próprias chaves. Nunca publique chaves de API no GitHub.
+- npm install
+- npm run dev
 
 ## Android
-```bash
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
-```
 
-O APK deve ser compilado pelo Android Studio com JDK 17 e SDK Android instalados.
+- npm run build
+- npx cap add android
+- npx cap sync android
+- npx cap open android
 
-## Projeto
-O código-fonte inclui frontend React/Vite, backend Express e configuração Capacitor.
+O APK de depuração também pode ser compilado pelo workflow GitHub Actions em .github/workflows/android-apk.yml.
+
+## Observações
+
+O chat gratuito não depende do servidor próprio do projeto. Recursos de imagem e pesquisa ainda dependem de configuração de serviços no servidor.
