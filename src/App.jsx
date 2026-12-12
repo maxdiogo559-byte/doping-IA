@@ -5,6 +5,7 @@ import * as pdfjsLib from "pdfjs-dist";
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 import Markdown from "./Markdown.jsx";
 import {api} from "./lib/api.js";
+import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 const ideas=["Explique um assunto de forma simples","Monte um plano de estudos","Ajude com uma ideia de projeto","Resuma um texto para mim"];
 const defaults={theme:"dark",accent:"#8fb3ff",fontSize:"normal",custom:"",tone:"equilibrado",detail:"normal",enterSend:true};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -57,7 +58,20 @@ export default function App(){
   finally{B(false)}
  }
  async function config(){S(true);try{H(await api("/api/health"))}catch{H(null)}}
- function voice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){N("Ditado por voz indisponível neste aparelho.");return}let r=new SR();r.lang="pt-BR";r.onresult=e=>setV(x=>(x?x+" ":"")+e.results[0][0].transcript);r.onerror=()=>N("Não foi possível captar a voz.");r.start()}
+ async function voice(){
+  try{
+   const availability=await SpeechRecognition.available();
+   if(!availability.available){N("O reconhecimento de voz não está disponível neste aparelho. Verifique se o Google app/serviço de reconhecimento de voz está instalado.");return}
+   let permission=await SpeechRecognition.checkPermissions();
+   if(permission.speechRecognition!=="granted") permission=await SpeechRecognition.requestPermissions();
+   if(permission.speechRecognition!=="granted"){N("Permissão do microfone negada. Abra as configurações do Android > Aplicativos > Doping AI > Permissões e permita Microfone.");return}
+   N("Ouvindo... fale agora em português.");
+   const result=await SpeechRecognition.start({language:"pt-BR",maxResults:3,prompt:"Fale sua mensagem para a Doping AI",partialResults:false,popup:true});
+   const transcript=result.matches?.[0]?.trim();
+   if(transcript){setV(x=>(x?x+" ":"")+transcript);N("Voz convertida em texto. Toque em enviar quando terminar.");}
+   else N("Não reconheci a fala. Tente novamente em um local silencioso.");
+  }catch(e){N("Não foi possível usar o microfone: "+(e?.message||"verifique a permissão nas configurações do Android."));}
+ }
  function exportPDF(){if(!m.length){N("Ainda não há conversa para exportar.");return}const doc=new jsPDF({unit:"mm",format:"a4"});let y=20;doc.setFont("helvetica","bold");doc.setFontSize(19);doc.text("Doping AI",16,y);y+=8;doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Conversa exportada em "+new Date().toLocaleString("pt-BR"),16,y);y+=10;for(const item of m){if(y>275){doc.addPage();y=18}doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text(item.role==="user"?"Você":"Doping AI",16,y);y+=6;doc.setFont("helvetica","normal");doc.setFontSize(10);for(const line of doc.splitTextToSize(String(item.content||""),178)){if(y>280){doc.addPage();y=18}doc.text(line,16,y);y+=5}y+=5}doc.save("doping-ai-conversa.pdf");N("PDF da conversa gerado.")}
  async function attach(e){const f=e.target.files?.[0];if(!f)return;try{
   if(f.type.startsWith("image/")){if(f.size>5*1024*1024)throw Error("A imagem deve ter até 5 MB.");const dataUrl=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=no;r.readAsDataURL(f)});ATT({kind:"image",name:f.name,dataUrl});F(null);N("Imagem anexada. Escreva o que deseja saber e envie.");}
