@@ -13,7 +13,8 @@ export default function App(){
  const [v,setV]=useState(""),[busy,B]=useState(false),[provider,P]=useState(()=>localStorage.getItem("doping-provider")||"pollinations"),[mode,M]=useState("chat"),[note,N]=useState(""),[settings,S]=useState(false),[tab,T]=useState("personal"),[health,H]=useState(null),[pic,Pic]=useState(""),[file,F]=useState(null),[prefs,SP]=useState(()=>{try{return {...defaults,...JSON.parse(localStorage.getItem("doping-prefs")||"{}")}}catch{return defaults}}),[sidebar,SB]=useState(true),[autoSpeak,AS]=useState(()=>localStorage.getItem("doping-auto-speak")!=="false"),[attachment,ATT]=useState(null),[imageOptions,SI]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-image-options")||"{\"style\":\"Nenhum\",\"ratio\":\"1:1\",\"steps\":25,\"scale\":1}")}catch{return {style:"Nenhum",ratio:"1:1",steps:25,scale:1}}});
  const end=useRef(null),ta=useRef(null);
  useEffect(()=>{localStorage.setItem("doping-chat",JSON.stringify(m));end.current?.scrollIntoView({behavior:"smooth"})},[m]);
- useEffect(()=>localStorage.setItem("doping-provider",provider),[provider]);\n useEffect(()=>localStorage.setItem("doping-image-options",JSON.stringify(imageOptions)),[imageOptions]);
+ useEffect(()=>localStorage.setItem("doping-provider",provider),[provider]);
+  useEffect(()=>localStorage.setItem("doping-image-options",JSON.stringify(imageOptions)),[imageOptions]);
  useEffect(()=>{localStorage.setItem("doping-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.theme;document.documentElement.style.setProperty("--accent",prefs.accent)},[prefs]);
  useEffect(()=>{let active=true;const ping=()=>{if(active)api("/api/health").catch(()=>{})};ping();const id=setInterval(ping,10*60*1000);return()=>{active=false;clearInterval(id)}},[]);
  const pref=(k,val)=>SP(p=>({...p,[k]:val}));
