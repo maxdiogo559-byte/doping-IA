@@ -26,3 +26,8 @@ O APK de depuração também pode ser compilado pelo workflow GitHub Actions em 
 ## Observações
 
 O chat gratuito não depende do servidor próprio do projeto. Recursos de imagem e pesquisa ainda dependem de configuração de serviços no servidor.
+
+
+## Hospedagem gratuita
+
+O projeto inclui `render.yaml` para criar um serviço Node.js gratuito no Render. Abra [Deploy no Render](https://render.com/deploy?repo=https://github.com/maxdiogo559-byte/doping-IA), conecte sua conta GitHub e confirme a criação do serviço. O plano gratuito suspende o servidor após 15 minutos sem acessos; a primeira abertura depois disso pode demorar cerca de um minuto. Chat e imagens usam a fila comunitária anônima do AI Horde, que pode ficar lenta ou indisponível. A pesquisa usa DuckDuckGo sem chave, sujeita a bloqueios e mudanças no site. A exportação em PDF é feita no próprio aparelho e não exige chave.
