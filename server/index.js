@@ -6,7 +6,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const app=express();
 app.use(cors({origin:true}));
-app.use(express.json({limit:"3mb"}));
+app.use(express.json({limit:"12mb"}));
 const port=Number(process.env.PORT||3001);
 const here=path.dirname(fileURLToPath(import.meta.url));
 function openai(){if(!process.env.OPENAI_API_KEY)throw new Error("OPENAI_API_KEY não configurada no servidor.");return new OpenAI({apiKey:process.env.OPENAI_API_KEY})}
@@ -16,7 +16,7 @@ async function gemini(messages,system){
  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content.slice(0,20000)}]}))})});
  const data=await response.json();if(!response.ok)throw new Error(data.error?.message||"Erro na API Gemini.");return data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"Sem resposta.";
 }
-app.get("/api/health",(_req,res)=>res.json({ok:true,providers:{freeAI:true,freeImages:true,freeSearch:true,pdf:true,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY}}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,providers:{freeAI:true,freeImages:true,freeSearch:true,pdf:true,vision:!!process.env.POLLINATIONS_API_KEY,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY}}));
 app.post("/api/chat",async(req,res)=>{try{
  const {messages=[],provider="pollinations",system="Você é Doping AI. Responda em português brasileiro."}=req.body;
  if(!Array.isArray(messages)||!messages.length||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"))return res.status(400).json({error:"Envie ao menos uma mensagem válida."});
@@ -44,6 +44,25 @@ app.post("/api/chat",async(req,res)=>{try{
  const until=Date.now()+150000;while(Date.now()<until){await new Promise(r=>setTimeout(r,2500));const rr=await fetch("https://aihorde.net/api/v2/generate/chat/status/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const st=await rr.json();if(!rr.ok)throw Error("Não foi possível consultar a fila da IA.");if(st.faulted)throw Error(st.fault_reason||"O serviço gratuito não conseguiu processar a resposta.");if(st.done||st.generations?.length){const answer=st.generations?.[0]?.message?.content||st.generations?.[0]?.text;if(answer)return res.json({answer,model:st.generations?.[0]?.model||models[0].name});}}
  throw Error("A fila gratuita está muito cheia. Tente novamente em alguns minutos.");
  }catch(e){res.status(502).json({error:e.message||"Falha ao conversar com a IA gratuita."})}});
+
+app.post("/api/vision",async(req,res)=>{try{
+ const {image,prompt="Descreva esta imagem em português brasileiro."}=req.body||{};
+ if(typeof image!=="string"||!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(image))return res.status(400).json({error:"Envie uma imagem PNG, JPG, WEBP ou GIF válida."});
+ if(image.length>7*1024*1024)return res.status(413).json({error:"A imagem é muito grande. Limite: 5 MB."});
+ const question=String(prompt||"Analise esta imagem.").slice(0,3000);
+ // The authenticated catalog supports multimodal image input. Keep credentials server-side.
+ if(process.env.POLLINATIONS_API_KEY){
+  const response=await fetch("https://gen.pollinations.ai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+process.env.POLLINATIONS_API_KEY},body:JSON.stringify({model:process.env.VISION_MODEL||"google/gemini-3.7-flash",messages:[{role:"user",content:[{type:"text",text:question+" Responda sempre em português brasileiro."},{type:"image_url",image_url:{url:image,detail:"high"}}]}],max_tokens:1400})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||"O modelo de visão não conseguiu analisar a imagem.");
+  const answer=data.choices?.[0]?.message?.content;if(answer)return res.json({answer,model:data.model});
+ }
+ // Legacy public endpoint fallback. Availability/capabilities are provider-controlled.
+ const legacy=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"user",content:[{type:"text",text:question+" Responda em português brasileiro."},{type:"image_url",image_url:{url:image}}]}],max_tokens:1200})});
+ const data=await legacy.json().catch(()=>({}));const answer=data.choices?.[0]?.message?.content;
+ if(!legacy.ok||!answer)throw new Error("O serviço gratuito atual não aceitou análise de imagem. Para ativar visão confiável, configure POLLINATIONS_API_KEY no servidor (a chave fica protegida e não aparece no aplicativo).");
+ res.json({answer});
+ }catch(e){res.status(502).json({error:e.message||"Falha ao analisar imagem."})}});
+
 app.post("/api/image",async(req,res)=>{try{
  const prompt=typeof req.body.prompt==="string"?req.body.prompt.trim():"";if(!prompt)return res.status(400).json({error:"Descreva a imagem."});
  const headers={"Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"};
