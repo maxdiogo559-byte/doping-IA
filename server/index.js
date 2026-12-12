@@ -16,7 +16,7 @@ async function gemini(messages,system){
  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content.slice(0,20000)}]}))})});
  const data=await response.json();if(!response.ok)throw new Error(data.error?.message||"Erro na API Gemini.");return data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"Sem resposta.";
 }
-app.get("/api/health",(_req,res)=>res.json({ok:true,providers:{freeAI:true,freeImages:true,pdf:true,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY}}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,providers:{freeAI:true,freeImages:true,freeSearch:true,pdf:true,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY}}));
 app.post("/api/chat",async(req,res)=>{try{
  const {messages=[],provider="pollinations",system="Você é Doping AI. Responda em português brasileiro."}=req.body;
  if(!Array.isArray(messages)||!messages.length||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"))return res.status(400).json({error:"Envie ao menos uma mensagem válida."});
