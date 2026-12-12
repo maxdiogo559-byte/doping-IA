@@ -22,6 +22,18 @@ app.post("/api/chat",async(req,res)=>{try{
  if(!Array.isArray(messages)||!messages.length||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"))return res.status(400).json({error:"Envie ao menos uma mensagem válida."});
  if(provider==="openai"){const c=await openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.slice(-24).map(m=>({role:m.role,content:m.content.slice(0,12000)}))]});return res.json({answer:c.choices[0]?.message?.content||"Sem resposta."})}
  if(provider==="gemini")return res.json({answer:await gemini(messages.slice(-24),system)});
+ // Rota síncrona sem chave: evita a fila de workers do AI Horde.
+ if(provider==="pollinations"){
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);
+  try{
+   const response=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai-fast",messages:[{role:"system",content:system},...messages.slice(-16).map(m=>({role:m.role,content:m.content.slice(0,10000)}))],temperature:0.7,max_tokens:1200}),signal:controller.signal});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error?.message||data.message||"O serviço rápido gratuito está temporariamente indisponível.");
+   const answer=data.choices?.[0]?.message?.content||data.choices?.[0]?.text;
+   if(!answer)throw new Error("O serviço gratuito retornou uma resposta vazia.");
+   return res.json({answer,model:data.model||"openai-fast"});
+  }finally{clearTimeout(timer)}
+ }
  const headers={"Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"};
  const mr=await fetch("https://aihorde.net/api/v2/status/models?type=text&chat=true",{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});
  if(!mr.ok)throw Error("A IA gratuita está indisponível no momento.");
