@@ -11,7 +11,8 @@ const defaults={theme:"dark",accent:"#8fb3ff",fontSize:"normal",custom:"",tone:"
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 export default function App(){
  const [m,setM]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-chat")||"[]")}catch{return[]}});
- const [activeChatId,setActiveChatId]=useState(()=>localStorage.getItem("doping-active-chat")||uid());\n const [history,setHistory]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-history")||"[]")}catch{return[]}});
+ const [activeChatId,setActiveChatId]=useState(()=>localStorage.getItem("doping-active-chat")||uid());
+ const [history,setHistory]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-history")||"[]")}catch{return[]}});
  const [v,setV]=useState(""),[busy,B]=useState(false),[provider,P]=useState(()=>localStorage.getItem("doping-provider")||"pollinations"),[mode,M]=useState("chat"),[webUrl,WU]=useState("https://www.wikipedia.org"),[webInput,WI]=useState("https://www.wikipedia.org"),[note,N]=useState(""),[settings,S]=useState(false),[tab,T]=useState("personal"),[health,H]=useState(null),[pic,Pic]=useState(""),[file,F]=useState(null),[prefs,SP]=useState(()=>{try{return {...defaults,...JSON.parse(localStorage.getItem("doping-prefs")||"{}")}}catch{return defaults}}),[sidebar,SB]=useState(true),[autoSpeak,AS]=useState(()=>localStorage.getItem("doping-auto-speak")!=="false"),[attachment,ATT]=useState(null),[imageOptions,SI]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-image-options")||"{\"style\":\"Nenhum\",\"ratio\":\"1:1\",\"steps\":25,\"scale\":1}")}catch{return {style:"Nenhum",ratio:"1:1",steps:25,scale:1}}});
 
  const [access,SA]=useState(()=>{try{return JSON.parse(localStorage.getItem("doping-access")||"{}")}catch{return {}}});
