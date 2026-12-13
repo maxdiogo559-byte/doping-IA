@@ -101,15 +101,41 @@ app.post("/api/image",async(req,res)=>{try{
  const until=Date.now()+240000;while(Date.now()<until){await new Promise(r=>setTimeout(r,3000));const cr=await fetch("https://aihorde.net/api/v2/generate/check/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const ck=await cr.json();if(!cr.ok)throw Error("Não foi possível consultar a geração.");if(ck.faulted)throw Error("O serviço gratuito não conseguiu gerar esta imagem.");if(ck.done){const rr=await fetch("https://aihorde.net/api/v2/generate/status/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const st=await rr.json();const url=st.generations?.[0]?.img;if(url)return res.json({image:url});throw Error("A geração terminou sem retornar uma imagem.");}}
  throw Error("A fila de imagens está demorando. Tente novamente mais tarde.");
  }catch(e){res.status(502).json({error:e.message||"Falha ao criar imagem."})}});
+
+async function searchDuckDuckGo(query){
+ const r=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(query),{headers:{"User-Agent":"Mozilla/5.0 DopingAI/2.1"}});
+ if(!r.ok)throw Error("DuckDuckGo indisponível.");
+ const html=await r.text();
+ const clean=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\\s+/g," ").trim();
+ return [...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>[\\s\\S]*?<a[^>]*class="result__snippet"[^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,6).map(m=>{let url=m[1];try{url=new URL(url,"https://duckduckgo.com").searchParams.get("uddg")||url}catch{}return {url,title:clean(m[2]),content:clean(m[3]),source:"DuckDuckGo"}});
+}
+async function searchWikipedia(query){
+ const url="https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(query)+"&format=json&utf8=1&srlimit=5";
+ const r=await fetch(url,{headers:{"User-Agent":"DopingAI/2.1 (research assistant)"}});
+ if(!r.ok)throw Error("Wikipedia indisponível.");
+ const d=await r.json();return (d.query?.search||[]).map(x=>({url:"https://pt.wikipedia.org/?curid="+x.pageid,title:x.title,content:x.snippet.replace(/<[^>]*>/g,"").replace(/&quot;/g,'"').replace(/&amp;/g,"&"),source:"Wikipedia"}));
+}
+async function searchTavily(query){
+ if(!process.env.TAVILY_API_KEY)throw Error("Tavily não configurado.");
+ const r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.TAVILY_API_KEY},body:JSON.stringify({query,search_depth:"basic",max_results:6,include_answer:true})});
+ const d=await r.json();if(!r.ok)throw Error(d.message||"Tavily indisponível.");
+ return {answer:d.answer||"",results:(d.results||[]).map(x=>({...x,source:"Tavily"}))};
+}
 app.post("/api/research",async(req,res)=>{try{
  const query=typeof req.body.query==="string"?req.body.query.trim().slice(0,400):"";if(!query)return res.status(400).json({error:"Escreva o que deseja pesquisar."});
- if(process.env.TAVILY_API_KEY){const r=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.TAVILY_API_KEY},body:JSON.stringify({query,search_depth:"basic",max_results:5,include_answer:true})});const d=await r.json();if(!r.ok)throw new Error(d.message||"Erro na pesquisa.");return res.json({answer:d.answer||"",results:d.results||[]})}
- const r=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(query),{headers:{"User-Agent":"Mozilla/5.0 DopingAI/1.0"}});
- if(!r.ok)throw Error("A pesquisa gratuita está indisponível no momento.");const html=await r.text();
- const clean=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();
- const results=[...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi)].slice(0,5).map(m=>{let url=m[1];try{const u=new URL(url,"https://duckduckgo.com");url=u.searchParams.get("uddg")||url}catch{}return{url,title:clean(m[2]),content:clean(m[3])}});
- if(!results.length)throw Error("Não encontrei resultados. Tente reformular a pesquisa.");
- res.json({answer:"Pesquisa gratuita concluída. Confira os links e trechos abaixo.",results});
+ const started=Date.now();
+ const settled=await Promise.allSettled([searchDuckDuckGo(query),searchWikipedia(query),searchTavily(query)]);
+ const results=[];let tavilyAnswer="";
+ for(const item of settled){if(item.status!=="fulfilled")continue;const value=item.value;if(Array.isArray(value))results.push(...value);else{tavilyAnswer=value.answer||"";results.push(...value.results);}}
+ const unique=[...new Map(results.filter(x=>x.url&&x.title).map(x=>[x.url,x])).values()].slice(0,12);
+ if(!unique.length)throw Error("Os mecanismos de pesquisa não retornaram resultados. Tente novamente.");
+ let answer=tavilyAnswer;
+ try{
+  const context=unique.map((x,i)=>"["+String(i+1)+"] "+x.title+" — "+x.content+" (Fonte: "+x.source+", "+x.url+")").join("\\n");
+  const synthesized=await raceChatProviders([{role:"user",content:"Pesquise e responda em português brasileiro à pergunta: "+query+"\\nUse somente os resultados abaixo, compare fontes, indique incertezas e cite as fontes pelos números [1], [2] etc.\\n\\n"+context}], "Você é um assistente de pesquisa. Não invente fatos nem fontes. Inclua citações numéricas [n] junto às afirmações.");
+  answer=synthesized.answer;
+ }catch(e){if(!answer)answer="Encontrei resultados em mecanismos independentes. Leia os trechos e abra as fontes abaixo para conferir.";}
+ res.json({answer,results:unique,engines:settled.map((x,i)=>({name:["DuckDuckGo","Wikipedia","Tavily"][i],ok:x.status==="fulfilled"})),elapsedMs:Date.now()-started});
  }catch(e){res.status(502).json({error:e.message||"Falha na pesquisa."})}});
 app.use("/api",(_req,res)=>res.status(404).json({error:"Rota não encontrada."}));
 const dist=path.join(here,"..","dist");app.use(express.static(dist));app.get("*",(_req,res)=>res.sendFile(path.join(dist,"index.html")));
