@@ -51,8 +51,13 @@ async function compatibleProvider(name,baseURL,apiKey,model,messages,system){
  if(!answer)throw Error(name+" retornou resposta vazia.");
  return {answer,provider:name,model:response.model||model};
 }
+const apiMetrics={requests:0,successes:0,failures:0,cacheHits:0,totalLatencyMs:0,providers:{}};
+function recordProvider(name,elapsedMs){apiMetrics.successes++;apiMetrics.totalLatencyMs+=elapsedMs;apiMetrics.providers[name]=(apiMetrics.providers[name]||0)+1;}
+function withProviderTimeout(promise,name,ms=18000){
+ return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(name+" excedeu "+ms+" ms.")),ms))]);
+}
 async function raceChatProviders(messages,system){
- const started=Date.now();let tasks=[pollinationsChat(messages,system),hordeChat(messages,system)];
+ const started=Date.now();let tasks=[withProviderTimeout(pollinationsChat(messages,system),"Pollinations",18000)];
  if(process.env.GEMINI_API_KEY)tasks.push(gemini(messages,system).then(answer=>({answer,provider:"Gemini",model:process.env.GEMINI_MODEL||"gemini-2.0-flash"})));
  if(process.env.OPENAI_API_KEY)tasks.push(openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenAI",model:process.env.OPENAI_MODEL||"gpt-4o-mini"})));
  if(process.env.GROQ_API_KEY)tasks.push(new OpenAI({apiKey:process.env.GROQ_API_KEY,baseURL:"https://api.groq.com/openai/v1"}).chat.completions.create({model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"Groq",model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"})));
@@ -72,8 +77,24 @@ async function raceChatProviders(messages,system){
 
 
  tasks=tasks.map(task=>task.then(result=>{if(!result.answer)throw Error("Provedor retornou resposta vazia.");return result;}));
- try{const winner=await Promise.any(tasks);return {...winner,elapsedMs:Date.now()-started,parallel:true};}
- catch(e){const reasons=e.errors?.map(x=>x.message).filter(Boolean)||[];throw Error("Todos os provedores falharam. "+reasons.slice(0,3).join(" | "));}
+ try{
+  const winner=await Promise.any(tasks);
+  const elapsedMs=Date.now()-started;
+  recordProvider(winner.provider||"desconhecido",elapsedMs);
+  return {...winner,elapsedMs,parallel:true};
+ }catch(e){
+  const reasons=e.errors?.map(x=>x.message).filter(Boolean)||[];
+  // AI Horde fica como contingência: a fila pública pode levar mais tempo e não deve atrasar a primeira resposta.
+  try{
+   const fallback=await hordeChat(messages,system);
+   const elapsedMs=Date.now()-started;
+   recordProvider(fallback.provider||"AI Horde",elapsedMs);
+   return {...fallback,elapsedMs,parallel:false,fallback:true};
+  }catch(hordeError){
+   apiMetrics.failures++;
+   throw Error("Provedores rápidos indisponíveis. "+reasons.slice(0,2).join(" | ")+" | Contingência: "+(hordeError.message||"indisponível"));
+  }
+ }
 }
 
 app.get("/api/health",(_req,res)=>{
@@ -85,7 +106,9 @@ app.get("/api/health",(_req,res)=>{
  res.json({ok:true,service:"Doping AI API",status:"online",uptimeSeconds:Math.floor(process.uptime()),node:process.version,providers:{freeAI:true,publicAI:["Pollinations","AI Horde"],configuredAI:configured,freeImages:true,freeSearch:true,pdf:true,vision:!!process.env.POLLINATIONS_API_KEY,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY},connectors:{googleDrive:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),notion:!!(process.env.NOTION_CLIENT_ID&&process.env.NOTION_CLIENT_SECRET),github:!!(process.env.GITHUB_CLIENT_ID&&process.env.GITHUB_CLIENT_SECRET)}});
 });
 app.get("/api/ready",(_req,res)=>res.status(200).json({ready:true,service:"Doping AI API",timestamp:new Date().toISOString()}));
-app.post("/api/chat",async(req,res)=>{try{
+app.get("/api/metrics",(_req,res)=>res.json({service:"Doping AI API",uptimeSeconds:Math.floor(process.uptime()),requests:apiMetrics.requests,successes:apiMetrics.successes,failures:apiMetrics.failures,averageLatencyMs:apiMetrics.successes?Math.round(apiMetrics.totalLatencyMs/apiMetrics.successes):null,providers:apiMetrics.providers}));
+
+app.post("/api/chat",async(req,res)=>{apiMetrics.requests++;const requestStarted=Date.now();try{
  const {messages=[],provider="pollinations",system="Você é Doping AI. Responda em português brasileiro."}=req.body;
  if(!Array.isArray(messages)||!messages.length||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"))return res.status(400).json({error:"Envie ao menos uma mensagem válida."});
  if(provider==="openai"){const c=await openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.slice(-24).map(m=>({role:m.role,content:m.content.slice(0,12000)}))]});return res.json({answer:c.choices[0]?.message?.content||"Sem resposta."})}
@@ -101,7 +124,7 @@ app.post("/api/chat",async(req,res)=>{try{
  const sr=await fetch("https://aihorde.net/api/v2/generate/chat/async",{method:"POST",headers,body:JSON.stringify(payload)});const job=await sr.json();if(!sr.ok||!job.id)throw Error(job.message||"A fila gratuita recusou a solicitação.");
  const until=Date.now()+150000;while(Date.now()<until){await new Promise(r=>setTimeout(r,2500));const rr=await fetch("https://aihorde.net/api/v2/generate/chat/status/"+job.id,{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});const st=await rr.json();if(!rr.ok)throw Error("Não foi possível consultar a fila da IA.");if(st.faulted)throw Error(st.fault_reason||"O serviço gratuito não conseguiu processar a resposta.");if(st.done||st.generations?.length){const answer=st.generations?.[0]?.message?.content||st.generations?.[0]?.text;if(answer)return res.json({answer,model:st.generations?.[0]?.model||models[0].name});}}
  throw Error("A fila gratuita está muito cheia. Tente novamente em alguns minutos.");
- }catch(e){res.status(502).json({error:e.message||"Falha ao conversar com a IA gratuita."})}});
+ }catch(e){apiMetrics.failures++;res.status(502).json({error:e.message||"Falha ao conversar com a IA gratuita.",requestDurationMs:Date.now()-requestStarted})}});
 
 app.post("/api/vision",async(req,res)=>{try{
  const {image,prompt="Descreva esta imagem em português brasileiro."}=req.body||{};
