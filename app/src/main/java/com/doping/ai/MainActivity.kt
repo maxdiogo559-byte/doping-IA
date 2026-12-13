@@ -9,6 +9,8 @@ import android.net.Uri
 import android.util.Base64
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfDocument
+import android.graphics.Paint
 import java.io.ByteArrayOutputStream
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -60,7 +62,8 @@ class MainActivity : ComponentActivity() {
             onFile = { uri -> readAttachment(uri) },
             onImageUri = { uri -> encodeImage(uri) },
             onImageBitmap = { bitmap -> encodeBitmap(bitmap) },
-            onShare = { text -> shareText(text) }
+            onShare = { text -> shareText(text) },
+            onSavePdf = { uri, text -> writePdf(uri, text) }
         ) }
     }
     private fun readAttachment(uri: Uri): String {
@@ -81,6 +84,27 @@ class MainActivity : ComponentActivity() {
         val scaled = if (bitmap.width > 1600 || bitmap.height > 1600) Bitmap.createScaledBitmap(bitmap, (bitmap.width * 1600f / maxOf(bitmap.width, bitmap.height)).toInt(), (bitmap.height * 1600f / maxOf(bitmap.width, bitmap.height)).toInt(), true) else bitmap
         val output = ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)
         return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+    private fun writePdf(uri: Uri, text: String) {
+        val pdf = PdfDocument()
+        val paint = Paint().apply { textSize = 11f; isAntiAlias = true }
+        val pageWidth = 595; val pageHeight = 842; val margin = 42f; val lineHeight = 16f
+        val allLines = mutableListOf<String>()
+        text.lines().forEach { raw ->
+            if (raw.isEmpty()) allLines.add("") else {
+                var rest = raw
+                while (rest.isNotEmpty()) { val count = paint.breakText(rest, true, pageWidth - margin * 2, null).coerceAtLeast(1); allLines.add(rest.substring(0, count)); rest = rest.substring(count) }
+            }
+        }
+        val perPage = ((pageHeight - margin * 2) / lineHeight).toInt().coerceAtLeast(1)
+        allLines.chunked(perPage).forEachIndexed { index, lines ->
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+            var y = margin
+            lines.forEach { line -> page.canvas.drawText(line, margin, y, paint); y += lineHeight }
+            pdf.finishPage(page)
+        }
+        try { contentResolver.openOutputStream(uri)?.use { pdf.writeTo(it) } ?: throw IllegalStateException("Não foi possível salvar o PDF.") }
+        finally { pdf.close() }
     }
     private fun shareText(text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text); putExtra(Intent.EXTRA_TITLE, "Doping AI") }
@@ -108,7 +132,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String, onImageUri: (Uri) -> String, onImageBitmap: (Bitmap) -> String, onShare: (String) -> Unit) {
+private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String, onImageUri: (Uri) -> String, onImageBitmap: (Bitmap) -> String, onShare: (String) -> Unit, onSavePdf: (Uri, String) -> Unit) {
     val navy = Color(0xFF10131A); val panel = Color(0xFF1B202B); val blue = Color(0xFF9BB8FF)
     val appContext = LocalContext.current
     var messages by remember { mutableStateOf(loadMessages(appContext)) }
@@ -128,6 +152,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var toolMode by remember { mutableStateOf("chat") }
     val buildModes = listOf("html" to "HTML/Site", "app" to "App", "slides" to "Slides", "video" to "Vídeo")
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> if (uri != null) try { onSavePdf(uri, messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }); notice = "PDF salvo com sucesso." } catch (e: Exception) { notice = e.message ?: "Falha ao gerar PDF." } }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) try { attachedImage = onImageUri(uri); notice = "Imagem anexada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao abrir imagem." } }
     val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap -> if (bitmap != null) try { attachedImage = onImageBitmap(bitmap); notice = "Foto capturada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao processar foto." } }
     val scope = rememberCoroutineScope()
@@ -141,7 +166,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
         Scaffold(containerColor = navy, topBar = {
             TopAppBar(
                 title = { Row(verticalAlignment = Alignment.CenterVertically) { Surface(color = blue, shape = CircleShape, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text("D", color = navy, fontWeight = FontWeight.Bold) } }; Spacer(Modifier.width(10.dp)); Column { Text("Doping AI", fontWeight = FontWeight.Bold); Text("Assistente inteligente", fontSize = 11.sp, color = Color.LightGray) } } },
-                actions = { IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) { Icon(Icons.Default.Share, "Compartilhar conversa", tint = Color.White) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
+                actions = { IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) { Icon(Icons.Default.Share, "Compartilhar conversa", tint = Color.White) }; IconButton(onClick = { if (messages.isNotEmpty()) pdfPicker.launch("DopingAI-conversa.pdf") else notice = "Não há conversa para exportar." }) { Icon(Icons.Default.PictureAsPdf, "Exportar PDF", tint = Color.White) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = navy)
             )
         }, bottomBar = {
