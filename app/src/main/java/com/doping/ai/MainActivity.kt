@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import android.net.Uri
 import android.util.Base64
 import android.graphics.Bitmap
@@ -165,7 +166,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     MaterialTheme(colorScheme = darkColorScheme(primary = blue, background = navy, surface = panel)) {
         Scaffold(containerColor = navy, topBar = {
             TopAppBar(
-                title = { Row(verticalAlignment = Alignment.CenterVertically) { Surface(color = blue, shape = CircleShape, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text("D", color = navy, fontWeight = FontWeight.Bold) } }; Spacer(Modifier.width(10.dp)); Column { Text("Doping AI", fontWeight = FontWeight.Bold); Text("Assistente inteligente", fontSize = 11.sp, color = Color.LightGray) } } },
+                title = { Row(verticalAlignment = Alignment.CenterVertically) { Image(painter = painterResource(id = R.drawable.ic_launcher), contentDescription = "Ícone Doping AI", modifier = Modifier.size(38.dp)); Spacer(Modifier.width(10.dp)); Column { Text("Doping AI", fontWeight = FontWeight.Bold); Text("Assistente inteligente", fontSize = 11.sp, color = Color.LightGray) } } },
                 actions = { IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) { Icon(Icons.Default.Share, "Compartilhar conversa", tint = Color.White) }; IconButton(onClick = { if (messages.isNotEmpty()) pdfPicker.launch("DopingAI-conversa.pdf") else notice = "Não há conversa para exportar." }) { Icon(Icons.Default.PictureAsPdf, "Exportar PDF", tint = Color.White) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = navy)
             )
