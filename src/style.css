@@ -191,3 +191,79 @@ body,.shell,.main{background:var(--bg);color:var(--text)}
  .thread{padding-top:12px}
  .history-list{max-height:30vh}
 }
+
+
+/* Doping AI — interface reconstruída: layout Gemini, foco no chat e controles táteis */
+:root{--accent:#a8c7fa;--bg:#131314;--panel:#1e1f20;--surface:#282a2c;--line:#3c4043;--text:#e3e3e3;--muted:#aeb0b3}
+:root[data-theme="light"]{--bg:#fff;--panel:#f0f4f9;--surface:#e8edf5;--line:#d6dbe4;--text:#1f1f1f;--muted:#5f6368}
+body{font-family:Arial,Roboto,sans-serif;background:var(--bg)}
+.sidebar{width:292px;background:var(--panel);padding:25px 17px 18px;gap:5px}
+.brand{font-size:19px;letter-spacing:-.5px;margin:0 8px 36px}
+.brand img{width:34px;height:34px}
+.new{width:max-content;min-width:150px;height:48px;padding:0 17px;border:0;border-radius:18px;background:#282a2c;color:var(--text);margin:0 0 34px;box-shadow:0 1px 2px #0002}
+:root[data-theme="light"] .new{background:#e8edf5}
+.side-label{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted)}
+.nav{min-height:43px;padding:11px 14px;border-radius:22px;font-size:13px}
+.nav.active{background:#303134;color:var(--text)}
+:root[data-theme="light"] .nav.active{background:#dce6f5}
+.main>header{height:64px;padding:0 26px;background:var(--bg);border-bottom:0}
+.mode-name{font-size:15px;font-weight:600;padding:9px 13px;border-radius:18px}
+.header-actions .icon-btn{width:40px;height:40px;flex-basis:40px}
+.content{width:min(900px,100%);padding:30px 34px 22px}
+.welcome{margin:clamp(70px,15vh,155px) auto 0;max-width:680px;text-align:left}
+.welcome h1{font-size:clamp(32px,4.4vw,46px);letter-spacing:-1.6px;font-weight:600;margin-bottom:12px}
+.welcome>p{font-size:15px}
+.suggestions{margin:36px 0;max-width:680px;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.suggestions button{min-height:76px;padding:17px;border-radius:17px;background:var(--panel);border-color:transparent;font-size:13px;line-height:1.45}
+.suggestions button:hover{background:var(--surface);border-color:var(--line)}
+.thread{max-width:760px;padding-top:20px}
+.message{gap:14px;margin-bottom:30px}
+.msg-avatar{width:34px;height:34px;border-radius:50%}
+.msg-body{font-size:15px;line-height:1.78}
+.message.user .msg-body{background:var(--surface);border-radius:22px;padding:12px 17px;max-width:min(78%,620px)}
+.message.user .msg-avatar{display:none}
+.msg-actions{opacity:.72;gap:12px}
+.msg-actions button{font-size:12px;border-radius:8px}
+.msg-actions button:hover{background:var(--surface);color:var(--text)}
+.composer-wrap{width:min(820px,calc(100% - 48px));margin:0 auto 26px}
+.composer{border-radius:28px;background:var(--surface);border:1px solid transparent;padding:15px 17px 11px;box-shadow:0 2px 8px #0002}
+.composer:focus-within{border-color:#6d7178}
+.composer textarea{font-size:15px;min-height:34px;max-height:180px}
+.composer-tools>div{gap:8px}
+.composer-tools button,.composer-tools label{width:38px;height:38px;border-radius:50%;padding:9px}
+.composer-tools button:hover,.composer-tools label:hover{background:#ffffff12;color:var(--text)}
+.composer-tools .send{width:39px;height:39px;background:var(--accent);color:#17202d}
+.disclaimer{font-size:11px;margin-top:12px}
+.browser-panel{height:calc(100dvh - 175px)}
+.settings-panel{width:min(860px,100%);border-radius:22px}
+.settings-head{padding:26px 30px 20px}
+.settings-layout{grid-template-columns:205px 1fr}
+.settings-tabs button{padding:12px 13px;border-radius:12px;font-size:13px}
+.settings-body{padding:26px 30px}
+.settings-body h3{font-size:21px}
+.setting-select,.settings-textarea{font-size:14px}
+.connector-tile{min-height:92px;border-radius:16px;padding:16px}
+.generated img{border-radius:20px}
+@media(max-width:700px){
+ .sidebar{width:min(310px,86vw);padding:20px 14px 90px}
+ .main>header{height:58px;padding:0 10px}
+ .header-actions .icon-btn{width:36px;height:36px;flex-basis:36px}
+ .content{padding:22px 15px 10px}
+ .welcome{margin:12vh auto 0;text-align:left}
+ .welcome h1{font-size:32px}
+ .welcome>p{font-size:13px;line-height:1.6}
+ .suggestions{grid-template-columns:1fr 1fr;gap:8px;margin:26px 0}
+ .suggestions button{min-height:74px;padding:12px;border-radius:15px;font-size:11px}
+ .thread{padding-top:12px}
+ .msg-body{font-size:14px}
+ .message.user .msg-body{max-width:88%;padding:10px 14px}
+ .composer-wrap{width:calc(100% - 20px);margin-bottom:14px}
+ .composer{padding:12px 12px 9px;border-radius:23px}
+ .composer textarea{font-size:14px}
+ .settings-head{padding:18px}
+ .settings-body{padding:18px 16px 28px}
+ .settings-layout{grid-template-columns:1fr}
+ .settings-panel{border-radius:0}
+ .disclaimer{font-size:9px}
+}
+@media(min-width:701px){.sidebar-hidden .sidebar{display:none}}
