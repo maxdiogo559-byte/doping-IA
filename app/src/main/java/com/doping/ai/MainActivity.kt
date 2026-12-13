@@ -47,6 +47,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 private const val API_BASE = "https://doping-ai-maxdiogo559.onrender.com"
@@ -156,6 +157,7 @@ private fun DopingApp(
     var serverStatus by remember { mutableStateOf("Servidor ainda não verificado.") }
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Início") }
+    val connectorUserId = remember { appContext.getSharedPreferences("doping_ai_connectors", Context.MODE_PRIVATE).getString("user_id", null) ?: UUID.randomUUID().toString().replace("-", "").also { appContext.getSharedPreferences("doping_ai_connectors", Context.MODE_PRIVATE).edit().putString("user_id", it).apply() } }
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
     var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos. Seja honesto sobre limitações e nunca diga que executou algo que não executou.") }
@@ -443,7 +445,33 @@ private fun DopingApp(
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(when(mode) { "research" -> Icons.Default.Search; "image" -> Icons.Default.Image; "vision" -> Icons.Default.Visibility; "html" -> Icons.Default.Language; "app" -> Icons.Default.Code; "slides" -> Icons.Default.Slideshow; else -> Icons.Default.Movie }, null, tint = cyan); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold); Text("Abrir ferramenta no chat", color = Color.LightGray, fontSize = 11.sp) }; Icon(Icons.Default.ChevronRight, null, tint = accent) }
                         }
                     } } }
-                    item { Text("Conectores", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp); listOf("Google Drive", "Notion", "GitHub", "YouTube", "Spotify", "Google Maps").forEach { name -> Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Extension, null, tint = cyan); Spacer(Modifier.width(12.dp)); Column { Text(name, color = Color.White); Text("Integração requer autenticação no servidor", color = Color.LightGray, fontSize = 10.sp) }; Spacer(Modifier.weight(1f)); Text("Não conectado", color = Color(0xFFFFC36B), fontSize = 10.sp) } } } }
+                    item {
+                        Text("Conectores reais", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Autorize cada serviço com sua própria conta. As credenciais ficam no servidor.", color = Color.LightGray, fontSize = 11.sp)
+                        listOf("Google Drive" to "google", "Notion" to "notion", "GitHub" to "github").forEach { (name, key) ->
+                            Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Extension, null, tint = cyan)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("OAuth seguro pelo servidor", color = Color.LightGray, fontSize = 10.sp)
+                                    }
+                                    Button(onClick = {
+                                        scope.launch {
+                                            notice = "Abrindo autorização de $name..."
+                                            try {
+                                                val authUrl = withContext(Dispatchers.IO) { startConnector(key, connectorUserId) }
+                                                appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                                                notice = "Autorize $name no navegador e depois volte ao app."
+                                            } catch (e: Exception) { notice = e.message ?: "Não foi possível iniciar a conexão." }
+                                        }
+                                    }, colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Conectar", fontSize = 11.sp) }
+                                }
+                            }
+                        }
+                        Text("Após autorizar, use Testar conexão para conferir a configuração do servidor. Drive lista arquivos, Notion pesquisa páginas e GitHub lista repositórios.", color = Color.LightGray, fontSize = 11.sp)
+                    }
                 }
             } else if (selectedTab == "Histórico") {
                 LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -594,6 +622,16 @@ private fun <T> postApi(path: String, payload: JSONObject, parse: (JSONObject) -
         val obj = JSONObject(body)
         if (!response.isSuccessful) throw IllegalStateException(obj.optString("error", "Erro HTTP ${response.code}."))
         return parse(obj)
+    }
+}
+
+
+private fun startConnector(provider: String, userId: String): String {
+    val request = Request.Builder().url(API_BASE + "/api/connect/" + provider + "/start").header("x-doping-user", userId).get().build()
+    http.newCall(request).execute().use { response ->
+        val body=response.body?.string().orEmpty(); val obj=JSONObject(body)
+        if(!response.isSuccessful) throw IllegalStateException(obj.optString("error","Falha ao iniciar OAuth."))
+        return obj.optString("authorizationUrl").takeIf { it.startsWith("https://") } ?: throw IllegalStateException("O servidor não retornou um endereço de autorização válido.")
     }
 }
 
