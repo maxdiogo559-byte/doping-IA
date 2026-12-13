@@ -84,6 +84,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit) {
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
     val scope = rememberCoroutineScope()
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android." }
     val listState = rememberLazyListState()
     val voiceText by MainActivity.voiceResult
     LaunchedEffect(voiceText) { if (voiceText.isNotBlank()) { input = (input + " " + voiceText).trim(); MainActivity.voiceResult.value = "" } }
@@ -102,7 +103,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit) {
                     Column(Modifier.padding(8.dp)) {
                         OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Row { IconButton(onClick = onVoice) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { notice = "Anexos e câmera serão habilitados na próxima etapa nativa." }) { Icon(Icons.Default.AttachFile, "Anexar", tint = Color.LightGray) } }
+                            Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { notice = "Anexos e câmera serão habilitados na próxima etapa nativa." }) { Icon(Icons.Default.AttachFile, "Anexar", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
                                 val question = input.trim()
                                 if (question.isNotEmpty() && !busy) {
