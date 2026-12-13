@@ -57,7 +57,15 @@ class MainActivity : ComponentActivity() {
             onFile = { uri -> readAttachment(uri) }
         ) }
     }
-    private fun readAttachment(uri: Uri): String { return try { contentResolver.openInputStream(uri)?.use { stream -> stream.readBytes() }?.let { bytes ->\n        val name = uri.lastPathSegment ?: "arquivo"\n        if (name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".csv", true) || name.endsWith(".json", true)) String(bytes, Charsets.UTF_8).take(50000)\n        else "Arquivo selecionado: $name (${bytes.size} bytes). Este formato ainda não possui extração de texto nesta versão."\n    } ?: "Não foi possível ler o arquivo." } catch (e: Exception) { "Falha ao ler arquivo: ${e.message}" } }\n    private fun launchVoice() {
+    private fun readAttachment(uri: Uri): String {
+        return try {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return "Não foi possível ler o arquivo."
+            val name = uri.lastPathSegment ?: "arquivo"
+            if (name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".csv", true) || name.endsWith(".json", true)) String(bytes, Charsets.UTF_8).take(50000)
+            else "Arquivo selecionado: $name (${bytes.size} bytes). Nesta versão, a leitura de conteúdo está habilitada para TXT, MD, CSV e JSON."
+        } catch (e: Exception) { "Falha ao ler arquivo: ${e.message}" }
+    }
+    private fun launchVoice() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
