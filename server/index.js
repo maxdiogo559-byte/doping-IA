@@ -191,6 +191,61 @@ app.post("/api/research",async(req,res)=>{try{
  }catch(e){if(!answer)answer="Encontrei resultados em mecanismos independentes. Leia os trechos e abra as fontes abaixo para conferir.";}
  res.json({answer,results:unique,engines:settled.map((x,i)=>({name:["DuckDuckGo","Wikipedia","Tavily"][i],ok:x.status==="fulfilled"})),elapsedMs:Date.now()-started});
  }catch(e){res.status(502).json({error:e.message||"Falha na pesquisa."})}});
+
+/* OAuth connectors: credentials stay on the server. Tokens are held in memory
+   for this deployment instance; configure durable storage before production use. */
+import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+const oauthPending=new Map();
+const oauthTokens=new Map();
+const connectorConfig={
+ google:{client:()=>process.env.GOOGLE_CLIENT_ID,secret:()=>process.env.GOOGLE_CLIENT_SECRET,redirect:()=>process.env.GOOGLE_REDIRECT_URI||`https://${process.env.RENDER_EXTERNAL_HOSTNAME||"doping-ai-maxdiogo559.onrender.com"}/api/connect/google/callback`},
+ notion:{client:()=>process.env.NOTION_CLIENT_ID,secret:()=>process.env.NOTION_CLIENT_SECRET,redirect:()=>process.env.NOTION_REDIRECT_URI||`https://${process.env.RENDER_EXTERNAL_HOSTNAME||"doping-ai-maxdiogo559.onrender.com"}/api/connect/notion/callback`},
+ github:{client:()=>process.env.GITHUB_CLIENT_ID,secret:()=>process.env.GITHUB_CLIENT_SECRET,redirect:()=>process.env.GITHUB_REDIRECT_URI||`https://${process.env.RENDER_EXTERNAL_HOSTNAME||"doping-ai-maxdiogo559.onrender.com"}/api/connect/github/callback`}
+};
+function connectorUser(req){const id=String(req.get("x-doping-user")||"").trim();if(!/^[a-zA-Z0-9_-]{16,100}$/.test(id))throw Error("Identificador do aplicativo ausente ou inválido.");return id;}
+function connectorReady(p){const x=connectorConfig[p];return !!(x&&x.client()&&x.secret());}
+function connectorStatus(user){const saved=oauthTokens.get(user)||{};return Object.fromEntries(["google","notion","github"].map(p=>[p,{configured:connectorReady(p),connected:!!saved[p]?.accessToken}]));}
+app.get("/api/connect/status",(req,res)=>{try{res.json({connectors:connectorStatus(connectorUser(req)),storage:"memory"});}catch(e){res.status(400).json({error:e.message});}});
+app.get("/api/connect/:provider/start",(req,res)=>{try{
+ const p=req.params.provider;if(!connectorConfig[p])return res.status(404).json({error:"Conector não suportado."});
+ if(!connectorReady(p))return res.status(503).json({error:p+" ainda não foi configurado no servidor."});
+ const user=connectorUser(req),state=randomBytes(32).toString("hex"),cfg=connectorConfig[p];
+ oauthPending.set(state,{provider:p,user,createdAt:Date.now()});
+ for(const [k,v] of oauthPending)if(Date.now()-v.createdAt>10*60*1000)oauthPending.delete(k);
+ const params=new URLSearchParams({client_id:cfg.client(),redirect_uri:cfg.redirect(),response_type:"code",state});
+ if(p==="google"){params.set("scope","https://www.googleapis.com/auth/drive.metadata.readonly");params.set("access_type","offline");params.set("prompt","consent");params.set("include_granted_scopes","true");}
+ if(p==="notion"){params.set("owner","user");}
+ const base=p==="google"?"https://accounts.google.com/o/oauth2/v2/auth":p==="notion"?"https://api.notion.com/v1/oauth/authorize":"https://github.com/login/oauth/authorize";
+ res.json({authorizationUrl:base+"?"+params.toString(),provider:p});
+ }catch(e){res.status(400).json({error:e.message});}});
+app.get("/api/connect/:provider/callback",async(req,res)=>{const p=req.params.provider,state=String(req.query.state||""),pending=oauthPending.get(state);
+ try{
+  if(!pending||pending.provider!==p||Date.now()-pending.createdAt>10*60*1000)throw Error("Autorização expirada ou inválida. Volte ao aplicativo e tente novamente.");
+  oauthPending.delete(state);if(req.query.error)throw Error("A autorização foi recusada.");
+  const cfg=connectorConfig[p],code=String(req.query.code||"");if(!code)throw Error("Código de autorização ausente.");
+  let tokenData;
+  if(p==="google"){
+   const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:cfg.client(),client_secret:cfg.secret(),redirect_uri:cfg.redirect(),grant_type:"authorization_code"})});
+   tokenData=await r.json();if(!r.ok)throw Error(tokenData.error_description||tokenData.error||"Falha ao conectar ao Google Drive.");
+  }else if(p==="notion"){
+   const basic=Buffer.from(cfg.client()+":"+cfg.secret()).toString("base64");
+   const r=await fetch("https://api.notion.com/v1/oauth/token",{method:"POST",headers:{Authorization:"Basic "+basic,"Content-Type":"application/json","Notion-Version":"2022-06-28"},body:JSON.stringify({grant_type:"authorization_code",code,redirect_uri:cfg.redirect()})});
+   tokenData=await r.json();if(!r.ok)throw Error(tokenData.message||"Falha ao conectar ao Notion.");
+  }else{
+   const r=await fetch("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:cfg.client(),client_secret:cfg.secret(),code,redirect_uri:cfg.redirect()})});
+   tokenData=await r.json();if(!r.ok||tokenData.error)throw Error(tokenData.error_description||tokenData.error||"Falha ao conectar ao GitHub.");
+  }
+  if(!tokenData.access_token)throw Error("O provedor não retornou um token de acesso.");
+  const all=oauthTokens.get(pending.user)||{};all[p]={accessToken:tokenData.access_token,refreshToken:tokenData.refresh_token||null,expiresAt:tokenData.expires_in?Date.now()+tokenData.expires_in*1000:null,workspace:tokenData.workspace_name||null,botId:tokenData.bot_id||null,connectedAt:Date.now()};oauthTokens.set(pending.user,all);
+  res.type("html").send("<!doctype html><meta name='viewport' content='width=device-width'><body style='font:16px sans-serif;background:#080d1d;color:white;padding:32px'><h2>Conexão autorizada!</h2><p>Volte ao Doping AI. Você já pode fechar esta página.</p></body>");
+ }catch(e){res.status(400).type("html").send("<!doctype html><meta name='viewport' content='width=device-width'><body style='font:16px sans-serif;background:#080d1d;color:white;padding:32px'><h2>Não foi possível conectar</h2><p>"+String(e.message).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))+"</p><p>Volte ao Doping AI e tente novamente.</p></body>");}
+});
+function accessFor(req,p){const user=connectorUser(req),token=oauthTokens.get(user)?.[p]?.accessToken;if(!token)throw Error("Conecte "+p+" primeiro.");return token;}
+app.get("/api/connect/google/files",async(req,res)=>{try{const token=accessFor(req,"google"),q=new URLSearchParams({pageSize:"30",fields:"files(id,name,mimeType,modifiedTime,webViewLink)",orderBy:"modifiedTime desc"});const r=await fetch("https://www.googleapis.com/drive/v3/files?"+q,{headers:{Authorization:"Bearer "+token}});const d=await r.json();if(!r.ok)throw Error(d.error?.message||"Falha ao listar arquivos do Drive.");res.json({files:d.files||[]});}catch(e){res.status(400).json({error:e.message});}});
+app.post("/api/connect/notion/search",async(req,res)=>{try{const token=accessFor(req,"notion"),r=await fetch("https://api.notion.com/v1/search",{method:"POST",headers:{Authorization:"Bearer "+token,"Notion-Version":"2022-06-28","Content-Type":"application/json"},body:JSON.stringify({query:String(req.body.query||"").slice(0,200),page_size:30})}),d=await r.json();if(!r.ok)throw Error(d.message||"Falha ao pesquisar no Notion.");res.json({results:(d.results||[]).map(x=>({id:x.id,url:x.url,title:x.title?.[0]?.plain_text||x.properties?.title?.title?.[0]?.plain_text||x.properties?.Name?.title?.[0]?.plain_text||"Sem título",type:x.object}))});}catch(e){res.status(400).json({error:e.message});}});
+app.get("/api/connect/github/repos",async(req,res)=>{try{const token=accessFor(req,"github"),r=await fetch("https://api.github.com/user/repos?sort=updated&per_page=30",{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}}),d=await r.json();if(!r.ok)throw Error(d.message||"Falha ao listar repositórios.");res.json({repositories:(Array.isArray(d)?d:[]).map(x=>({name:x.full_name,description:x.description,url:x.html_url,private:x.private,updatedAt:x.updated_at}))});}catch(e){res.status(400).json({error:e.message});}});
+app.delete("/api/connect/:provider",(req,res)=>{try{const p=req.params.provider;if(!connectorConfig[p])return res.status(404).json({error:"Conector não suportado."});const user=connectorUser(req),all=oauthTokens.get(user)||{};delete all[p];oauthTokens.set(user,all);res.json({ok:true,connectors:connectorStatus(user)});}catch(e){res.status(400).json({error:e.message});}});
+
 app.use("/api",(_req,res)=>res.status(404).json({error:"Rota não encontrada."}));
 const dist=path.join(here,"..","dist");app.use(express.static(dist));app.get("*",(_req,res)=>res.sendFile(path.join(dist,"index.html")));
 app.listen(port,"0.0.0.0",()=>console.log("Doping AI API na porta "+port));
