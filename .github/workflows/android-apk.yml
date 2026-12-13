@@ -66,6 +66,9 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Add Android permissions
+        run: node scripts/patch-android-manifest.mjs
+
       - name: Build debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
