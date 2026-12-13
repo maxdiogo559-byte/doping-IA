@@ -110,7 +110,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String, onImageUri: (Uri) -> String, onImageBitmap: (Bitmap) -> String, onShare: (String) -> Unit) {
     val navy = Color(0xFF10131A); val panel = Color(0xFF1B202B); val blue = Color(0xFF9BB8FF)
-    var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
+    val appContext = LocalContext.current
+    var messages by remember { mutableStateOf(loadMessages(appContext)) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -118,7 +119,6 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
     var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza e exemplos.") }
-    val appContext = LocalContext.current
     var learningNotes by remember { mutableStateOf(appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).getString("lessons", "") ?: "") }
     var voiceRate by remember { mutableFloatStateOf(1f) }
     var voicePitch by remember { mutableFloatStateOf(1f) }
@@ -132,6 +132,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android." }
     val listState = rememberLazyListState()
     val voiceText by MainActivity.voiceResult
+    LaunchedEffect(messages) { appContext.getSharedPreferences("doping_ai_history", Context.MODE_PRIVATE).edit().putString("messages", JSONArray().also { arr -> messages.takeLast(100).forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) } }.toString()).apply() }
     LaunchedEffect(voiceText) { if (voiceText.isNotBlank()) { input = (input + " " + voiceText).trim(); MainActivity.voiceResult.value = "" } }
     LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
     MaterialTheme(colorScheme = darkColorScheme(primary = blue, background = navy, surface = panel)) {
@@ -267,3 +268,9 @@ private fun <T> postApi(path: String, payload: JSONObject, parse: (JSONObject) -
         return parse(obj)
     }
 }
+
+private fun loadMessages(context: Context): List<ChatMessage> = try {
+    val raw = context.getSharedPreferences("doping_ai_history", Context.MODE_PRIVATE).getString("messages", "[]") ?: "[]"
+    val arr = JSONArray(raw)
+    (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { ChatMessage(it.optString("role", "user"), it.optString("content")) } }
+} catch (_: Exception) { emptyList() }
