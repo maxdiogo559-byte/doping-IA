@@ -51,7 +51,8 @@ async function raceChatProviders(messages,system){
  if(process.env.GROQ_API_KEY)tasks.push(new OpenAI({apiKey:process.env.GROQ_API_KEY,baseURL:"https://api.groq.com/openai/v1"}).chat.completions.create({model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"Groq",model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"})));
  if(process.env.OPENROUTER_API_KEY)tasks.push(new OpenAI({apiKey:process.env.OPENROUTER_API_KEY,baseURL:"https://openrouter.ai/api/v1"}).chat.completions.create({model:process.env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenRouter",model:process.env.OPENROUTER_MODEL||"openai/gpt-4o-mini"})));
 
- try{const winner=await Promise.any(tasks);if(!winner.answer)throw Error("Os provedores não retornaram texto.");return {...winner,elapsedMs:Date.now()-started,parallel:true};}
+ tasks=tasks.map(task=>task.then(result=>{if(!result.answer)throw Error("Provedor retornou resposta vazia.");return result;}));
+ try{const winner=await Promise.any(tasks);return {...winner,elapsedMs:Date.now()-started,parallel:true};}
  catch(e){const reasons=e.errors?.map(x=>x.message).filter(Boolean)||[];throw Error("Todos os provedores falharam. "+reasons.slice(0,3).join(" | "));}
 }
 
