@@ -302,12 +302,12 @@ private fun requestHealth(): String {
         val connectors = obj.optJSONObject("connectors") ?: JSONObject()
         return buildString {
             append(if (obj.optBoolean("ok")) "Servidor online" else "Servidor sem confirmação")
-            append("\\nIA gratuita: ").append(if (providers.optBoolean("freeAI")) "disponível" else "não confirmada")
-            append("\\nPesquisa web: ").append(if (providers.optBoolean("freeSearch")) "disponível" else "não confirmada")
-            append("\\nGeração de imagem: ").append(if (providers.optBoolean("freeImages")) "disponível" else "não confirmada")
-            append("\\nGoogle Drive: ").append(if (connectors.optBoolean("googleDrive")) "configurado no servidor" else "não conectado")
-            append("\\nNotion: ").append(if (connectors.optBoolean("notion")) "configurado no servidor" else "não conectado")
-            append("\\nGitHub: ").append(if (connectors.optBoolean("github")) "configurado no servidor" else "não conectado")
+            append("\nIA gratuita: ").append(if (providers.optBoolean("freeAI")) "disponível" else "não confirmada")
+            append("\nPesquisa web: ").append(if (providers.optBoolean("freeSearch")) "disponível" else "não confirmada")
+            append("\nGeração de imagem: ").append(if (providers.optBoolean("freeImages")) "disponível" else "não confirmada")
+            append("\nGoogle Drive: ").append(if (connectors.optBoolean("googleDrive")) "configurado no servidor" else "não conectado")
+            append("\nNotion: ").append(if (connectors.optBoolean("notion")) "configurado no servidor" else "não conectado")
+            append("\nGitHub: ").append(if (connectors.optBoolean("github")) "configurado no servidor" else "não conectado")
         }
     }
 }
