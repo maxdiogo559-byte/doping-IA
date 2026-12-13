@@ -280,9 +280,9 @@ private fun loadMessages(context: Context): List<ChatMessage> = try {
 } catch (_: Exception) { emptyList() }
 
 private fun modeInstructions(mode: String): String = when (mode) {
-    "html" -> "\\n\\nMODO CRIAR SITE/HTML: entregue um arquivo HTML completo, funcional, responsivo e autocontido, com CSS e JavaScript embutidos quando possível. Explique como salvar como index.html. Não afirme que publicou o site."
-    "app" -> "\\n\\nMODO DESENVOLVER APLICATIVO: proponha arquitetura, estrutura de arquivos e código executável por etapas. Inclua instruções de build e testes. Não afirme que compilou um APK se não compilou."
-    "slides" -> "\\n\\nMODO APRESENTAÇÃO: crie uma apresentação estruturada slide a slide, com título, texto curto, notas do apresentador e sugestões visuais."
-    "video" -> "\\n\\nMODO VÍDEO: crie roteiro, cenas, narração, textos na tela e prompts visuais com duração estimada. Não afirme que renderizou um vídeo."
+    "html" -> "\n\nMODO CRIAR SITE/HTML: entregue um arquivo HTML completo, funcional, responsivo e autocontido, com CSS e JavaScript embutidos quando possível. Explique como salvar como index.html. Não afirme que publicou o site."
+    "app" -> "\n\nMODO DESENVOLVER APLICATIVO: proponha arquitetura, estrutura de arquivos e código executável por etapas. Inclua instruções de build e testes. Não afirme que compilou um APK se não compilou."
+    "slides" -> "\n\nMODO APRESENTAÇÃO: crie uma apresentação estruturada slide a slide, com título, texto curto, notas do apresentador e sugestões visuais."
+    "video" -> "\n\nMODO VÍDEO: crie roteiro, cenas, narração, textos na tela e prompts visuais com duração estimada. Não afirme que renderizou um vídeo."
     else -> ""
 }
