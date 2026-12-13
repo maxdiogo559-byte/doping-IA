@@ -26,7 +26,10 @@
     "react-dom": "^18.3.1",
     "jspdf": "^3.0.1",
     "pdfjs-dist": "^4.10.38",
-    "@capacitor-community/speech-recognition": "^7.0.1"
+    "@capacitor-community/speech-recognition": "^7.0.1",
+    "@capacitor/camera": "^7.0.2",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/local-notifications": "^7.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
