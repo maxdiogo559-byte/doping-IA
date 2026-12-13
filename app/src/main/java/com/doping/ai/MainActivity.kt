@@ -128,7 +128,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
-                                val question = input.trim() + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else ""
+                                val question = input.trim() + if (attachedText.isNotBlank()) "\n\nConteúdo do arquivo anexado:\n" + attachedText else ""
                                 if (question.isNotEmpty() && !busy) {
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
@@ -220,7 +220,7 @@ private fun requestResearch(query: String): String {
         val results = obj.optJSONArray("results") ?: JSONArray()
         for (i in 0 until results.length()) {
             val item = results.optJSONObject(i) ?: continue
-            out.append("\\n\\n").append(item.optString("title")).append("\\n").append(item.optString("url")).append("\\n").append(item.optString("content"))
+            out.append("\n\n").append(item.optString("title")).append("\n").append(item.optString("url")).append("\n").append(item.optString("content"))
         }
         out.toString()
     }
@@ -229,7 +229,7 @@ private fun requestImage(prompt: String): String {
     val obj = postApi("/api/image", JSONObject().put("prompt", prompt)) { it }
     val url = obj.optString("image")
     if (url.isBlank()) throw IllegalStateException("O servidor não retornou o link da imagem.")
-    return "Imagem gerada! Abra ou copie este link:\\n$url"
+    return "Imagem gerada! Abra ou copie este link:\n$url"
 }
 private fun <T> postApi(path: String, payload: JSONObject, parse: (JSONObject) -> T): T {
     val request = Request.Builder().url("$API_BASE$path").post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
