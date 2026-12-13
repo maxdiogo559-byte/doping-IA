@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import android.util.Base64
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 import android.speech.RecognizerIntent
@@ -56,7 +57,10 @@ class MainActivity : ComponentActivity() {
         setContent { DopingApp(
             onSpeak = { text, rate, pitch -> tts?.setSpeechRate(rate); tts?.setPitch(pitch); tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "doping-answer") },
             onVoice = { launchVoice() },
-            onFile = { uri -> readAttachment(uri) }
+            onFile = { uri -> readAttachment(uri) },
+            onImageUri = { uri -> encodeImage(uri) },
+            onImageBitmap = { bitmap -> encodeBitmap(bitmap) },
+            onShare = { text -> shareText(text) }
         ) }
     }
     private fun readAttachment(uri: Uri): String {
@@ -66,6 +70,21 @@ class MainActivity : ComponentActivity() {
             if (name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".csv", true) || name.endsWith(".json", true)) String(bytes, Charsets.UTF_8).take(50000)
             else "Arquivo selecionado: $name (${bytes.size} bytes). Nesta versão, a leitura de conteúdo está habilitada para TXT, MD, CSV e JSON."
         } catch (e: Exception) { "Falha ao ler arquivo: ${e.message}" }
+    }
+    private fun encodeImage(uri: Uri): String {
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Não foi possível abrir a imagem.")
+        if (bytes.size > 5 * 1024 * 1024) throw IllegalStateException("Imagem muito grande. Limite de 5 MB.")
+        val mime = contentResolver.getType(uri) ?: "image/jpeg"
+        return "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+    private fun encodeBitmap(bitmap: Bitmap): String {
+        val scaled = if (bitmap.width > 1600 || bitmap.height > 1600) Bitmap.createScaledBitmap(bitmap, (bitmap.width * 1600f / maxOf(bitmap.width, bitmap.height)).toInt(), (bitmap.height * 1600f / maxOf(bitmap.width, bitmap.height)).toInt(), true) else bitmap
+        val output = ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)
+        return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
+    private fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text); putExtra(Intent.EXTRA_TITLE, "Doping AI") }
+        startActivity(Intent.createChooser(intent, "Compartilhar conteúdo"))
     }
     private fun launchVoice() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -89,7 +108,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String) {
+private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String, onImageUri: (Uri) -> String, onImageBitmap: (Bitmap) -> String, onShare: (String) -> Unit) {
     val navy = Color(0xFF10131A); val panel = Color(0xFF1B202B); val blue = Color(0xFF9BB8FF)
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
@@ -104,8 +123,11 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var voiceRate by remember { mutableFloatStateOf(1f) }
     var voicePitch by remember { mutableFloatStateOf(1f) }
     var attachedText by remember { mutableStateOf("") }
+    var attachedImage by remember { mutableStateOf("") }
     var toolMode by remember { mutableStateOf("chat") }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) try { attachedImage = onImageUri(uri); notice = "Imagem anexada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao abrir imagem." } }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap -> if (bitmap != null) try { attachedImage = onImageBitmap(bitmap); notice = "Foto capturada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao processar foto." } }
     val scope = rememberCoroutineScope()
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android." }
     val listState = rememberLazyListState()
@@ -116,7 +138,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
         Scaffold(containerColor = navy, topBar = {
             TopAppBar(
                 title = { Row(verticalAlignment = Alignment.CenterVertically) { Surface(color = blue, shape = CircleShape, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text("D", color = navy, fontWeight = FontWeight.Bold) } }; Spacer(Modifier.width(10.dp)); Column { Text("Doping AI", fontWeight = FontWeight.Bold); Text("Assistente inteligente", fontSize = 11.sp, color = Color.LightGray) } } },
-                actions = { IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
+                actions = { IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) { Icon(Icons.Default.Share, "Compartilhar conversa", tint = Color.White) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = navy)
             )
         }, bottomBar = {
@@ -124,18 +146,19 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                 if (notice.isNotBlank()) { Text(notice, color = blue, fontSize = 12.sp); Spacer(Modifier.height(5.dp)) }
                 Surface(color = panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(8.dp)) {
-                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (toolMode == "image") "Descreva a imagem que deseja gerar…" else if (toolMode == "research") "O que deseja pesquisar na web?" else "Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (toolMode == "image") "Descreva a imagem que deseja gerar…" else if (toolMode == "research") "O que deseja pesquisar na web?" else if (toolMode == "vision") "O que deseja saber sobre a imagem?" else "Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
+                            Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("text/*", "application/json", "application/pdf")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { imagePicker.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, "Galeria", tint = Color.LightGray) }; IconButton(onClick = { cameraPicker.launch(null) }) { Icon(Icons.Default.PhotoCamera, "Câmera", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
                                 val question = input.trim() + if (attachedText.isNotBlank()) "\n\nConteúdo do arquivo anexado:\n" + attachedText else ""
                                 if (question.isNotEmpty() && !busy) {
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
                                         try {
-                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
+                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); "vision" -> requestVision(attachedImage, question.ifBlank { "Descreva detalhadamente esta imagem em português brasileiro." }); else -> requestChat(updated, provider, personality + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
                                             messages = updated + ChatMessage("assistant", answer)
                                             attachedText = ""
+                                            attachedImage = ""
                                             toolMode = "chat"
                                             if (autoSpeak) onSpeak(answer, voiceRate, voicePitch)
                                         } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
@@ -224,6 +247,10 @@ private fun requestResearch(query: String): String {
         }
         out.toString()
     }
+}
+private fun requestVision(image: String, prompt: String): String {
+    if (image.isBlank()) throw IllegalStateException("Escolha uma imagem ou tire uma foto primeiro.")
+    return postApi("/api/vision", JSONObject().put("image", image).put("prompt", prompt)) { it.optString("answer", "O servidor não retornou uma análise.") }
 }
 private fun requestImage(prompt: String): String {
     val obj = postApi("/api/image", JSONObject().put("prompt", prompt)) { it }
