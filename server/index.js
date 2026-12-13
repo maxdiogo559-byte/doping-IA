@@ -44,12 +44,32 @@ async function hordeChat(messages,system){
  }
  throw Error("AI Horde demorou além do limite.");
 }
+async function compatibleProvider(name,baseURL,apiKey,model,messages,system){
+ const client=new OpenAI({apiKey,baseURL});
+ const response=await client.chat.completions.create({model,messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200,temperature:0.65});
+ const answer=response.choices?.[0]?.message?.content;
+ if(!answer)throw Error(name+" retornou resposta vazia.");
+ return {answer,provider:name,model:response.model||model};
+}
 async function raceChatProviders(messages,system){
  const started=Date.now();const tasks=[pollinationsChat(messages,system),hordeChat(messages,system)];
  if(process.env.GEMINI_API_KEY)tasks.push(gemini(messages,system).then(answer=>({answer,provider:"Gemini",model:process.env.GEMINI_MODEL||"gemini-2.0-flash"})));
  if(process.env.OPENAI_API_KEY)tasks.push(openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenAI",model:process.env.OPENAI_MODEL||"gpt-4o-mini"})));
  if(process.env.GROQ_API_KEY)tasks.push(new OpenAI({apiKey:process.env.GROQ_API_KEY,baseURL:"https://api.groq.com/openai/v1"}).chat.completions.create({model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"Groq",model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"})));
  if(process.env.OPENROUTER_API_KEY)tasks.push(new OpenAI({apiKey:process.env.OPENROUTER_API_KEY,baseURL:"https://openrouter.ai/api/v1"}).chat.completions.create({model:process.env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenRouter",model:process.env.OPENROUTER_MODEL||"openai/gpt-4o-mini"})));
+ const optionalProviders=[
+  ["Cerebras","https://api.cerebras.ai/v1",process.env.CEREBRAS_API_KEY,process.env.CEREBRAS_MODEL||"llama-3.3-70b"],
+  ["SambaNova","https://api.sambanova.ai/v1",process.env.SAMBANOVA_API_KEY,process.env.SAMBANOVA_MODEL||"Meta-Llama-3.3-70B-Instruct"],
+  ["Together AI","https://api.together.xyz/v1",process.env.TOGETHER_API_KEY,process.env.TOGETHER_MODEL||"meta-llama/Llama-3.3-70B-Instruct-Turbo"],
+  ["DeepInfra","https://api.deepinfra.com/v1/openai",process.env.DEEPINFRA_API_KEY,process.env.DEEPINFRA_MODEL||"meta-llama/Llama-3.3-70B-Instruct"],
+  ["Fireworks","https://api.fireworks.ai/inference/v1",process.env.FIREWORKS_API_KEY,process.env.FIREWORKS_MODEL||"accounts/fireworks/models/llama-v3p3-70b-instruct"],
+  ["NVIDIA NIM","https://integrate.api.nvidia.com/v1",process.env.NVIDIA_API_KEY,process.env.NVIDIA_MODEL||"meta/llama-3.3-70b-instruct"],
+  ["Hugging Face","https://router.huggingface.co/v1",process.env.HF_TOKEN,process.env.HF_MODEL||"meta-llama/Llama-3.3-70B-Instruct"],
+  ["Mistral","https://api.mistral.ai/v1",process.env.MISTRAL_API_KEY,process.env.MISTRAL_MODEL||"mistral-small-latest"],
+  ["Novita","https://api.novita.ai/v3/openai",process.env.NOVITA_API_KEY,process.env.NOVITA_MODEL||"meta-llama/llama-3.3-70b-instruct"]
+ ];
+ for(const [name,url,key,model] of optionalProviders)if(key)tasks.push(compatibleProvider(name,url,key,model,messages,system));
+
 
  tasks=tasks.map(task=>task.then(result=>{if(!result.answer)throw Error("Provedor retornou resposta vazia.");return result;}));
  try{const winner=await Promise.any(tasks);return {...winner,elapsedMs:Date.now()-started,parallel:true};}
