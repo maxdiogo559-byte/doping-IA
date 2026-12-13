@@ -76,7 +76,14 @@ async function raceChatProviders(messages,system){
  catch(e){const reasons=e.errors?.map(x=>x.message).filter(Boolean)||[];throw Error("Todos os provedores falharam. "+reasons.slice(0,3).join(" | "));}
 }
 
-app.get("/api/health",(_req,res)=>res.json({ok:true,service:"Doping AI API",status:"online",uptimeSeconds:Math.floor(process.uptime()),node:process.version,providers:{freeAI:true,freeImages:true,freeSearch:true,pdf:true,vision:!!process.env.POLLINATIONS_API_KEY,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY},connectors:{googleDrive:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),notion:!!(process.env.NOTION_CLIENT_ID&&process.env.NOTION_CLIENT_SECRET),github:!!(process.env.GITHUB_CLIENT_ID&&process.env.GITHUB_CLIENT_SECRET)}}));
+app.get("/api/health",(_req,res)=>{
+ const configured=[
+ ["Gemini",!!process.env.GEMINI_API_KEY],["OpenAI",!!process.env.OPENAI_API_KEY],["Groq",!!process.env.GROQ_API_KEY],["OpenRouter",!!process.env.OPENROUTER_API_KEY],
+ ["Cerebras",!!process.env.CEREBRAS_API_KEY],["SambaNova",!!process.env.SAMBANOVA_API_KEY],["Together AI",!!process.env.TOGETHER_API_KEY],["DeepInfra",!!process.env.DEEPINFRA_API_KEY],
+ ["Fireworks",!!process.env.FIREWORKS_API_KEY],["NVIDIA NIM",!!process.env.NVIDIA_API_KEY],["Hugging Face",!!process.env.HF_TOKEN],["Mistral",!!process.env.MISTRAL_API_KEY],["Novita",!!process.env.NOVITA_API_KEY]
+ ].filter(x=>x[1]).map(x=>x[0]);
+ res.json({ok:true,service:"Doping AI API",status:"online",uptimeSeconds:Math.floor(process.uptime()),node:process.version,providers:{freeAI:true,publicAI:["Pollinations","AI Horde"],configuredAI:configured,freeImages:true,freeSearch:true,pdf:true,vision:!!process.env.POLLINATIONS_API_KEY,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY},connectors:{googleDrive:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),notion:!!(process.env.NOTION_CLIENT_ID&&process.env.NOTION_CLIENT_SECRET),github:!!(process.env.GITHUB_CLIENT_ID&&process.env.GITHUB_CLIENT_SECRET)}});
+});
 app.get("/api/ready",(_req,res)=>res.status(200).json({ready:true,service:"Doping AI API",timestamp:new Date().toISOString()}));
 app.post("/api/chat",async(req,res)=>{try{
  const {messages=[],provider="pollinations",system="Você é Doping AI. Responda em português brasileiro."}=req.body;
