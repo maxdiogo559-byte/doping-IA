@@ -143,10 +143,11 @@ private fun DopingApp(
     onShare: (String) -> Unit,
     onSavePdf: (Uri, String) -> Unit
 ) {
-    val bg = Color(0xFF131416)
-    val surface = Color(0xFF1E2023)
-    val surface2 = Color(0xFF292C30)
-    val accent = Color(0xFFA8C7FA)
+    val bg = Color(0xFF070B18)
+    val surface = Color(0xFF111A30)
+    val surface2 = Color(0xFF182544)
+    val accent = Color(0xFF8B5CFF)
+    val cyan = Color(0xFF20C7FF)
     val appContext = LocalContext.current
     var messages by remember { mutableStateOf(loadMessages(appContext)) }
     var input by remember { mutableStateOf("") }
@@ -154,6 +155,7 @@ private fun DopingApp(
     var notice by remember { mutableStateOf("") }
     var serverStatus by remember { mutableStateOf("Servidor ainda não verificado.") }
     var showSettings by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("Início") }
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
     var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos. Seja honesto sobre limitações e nunca diga que executou algo que não executou.") }
@@ -199,19 +201,19 @@ private fun DopingApp(
     LaunchedEffect(messages.size, busy) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
-    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = surface)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, secondary = cyan, background = bg, surface = surface)) {
         Scaffold(
             containerColor = bg,
             topBar = {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = { showSettings = !showSettings; notice = "" }) {
-                            Icon(if (showSettings) Icons.Default.ArrowBack else Icons.Default.Menu, if (showSettings) "Voltar" else "Menu", tint = Color.White)
+                        IconButton(onClick = { if (showSettings) { showSettings = false; selectedTab = "Início" } else { selectedTab = "Explorar" }; notice = "" }) {
+                            Icon(if (showSettings) Icons.Default.ArrowBack else Icons.Default.Menu, if (showSettings) "Voltar" else "Explorar", tint = Color.White)
                         }
                     },
                     title = {
                         Column {
-                            Text(if (showSettings) "Configurações" else "Doping AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+                            Text(if (showSettings || selectedTab == "Configurações") "Configurações" else if (selectedTab == "Explorar") "Explorar ferramentas" else if (selectedTab == "Histórico") "Histórico de conversas" else "Doping AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
                             if (!showSettings) Text("Assistente inteligente", color = Color.LightGray, fontSize = 11.sp)
                         }
                     },
@@ -232,7 +234,7 @@ private fun DopingApp(
                 )
             },
             bottomBar = {
-                if (!showSettings) {
+                if (!showSettings && selectedTab != "Configurações" && selectedTab != "Explorar" && selectedTab != "Histórico") {
                     Column(
                         Modifier.fillMaxWidth().background(bg).navigationBarsPadding().imePadding()
                             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
@@ -360,11 +362,21 @@ private fun DopingApp(
                             Text(notice, color = accent, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 5.dp))
                         }
                         Text("A Doping AI pode cometer erros. Confira informações importantes.", color = Color(0xFF858A92), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 5.dp))
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                            listOf("Início" to Icons.Default.Home, "Histórico" to Icons.Default.History, "Explorar" to Icons.Default.Explore, "Configurações" to Icons.Default.Settings).forEach { (tab, icon) ->
+                                TextButton(onClick = { selectedTab = tab; showSettings = tab == "Configurações" }) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(icon, null, tint = if (selectedTab == tab) accent else Color.LightGray)
+                                        Text(tab, color = if (selectedTab == tab) Color.White else Color.LightGray, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         ) { padding ->
-            if (showSettings) {
+            if (showSettings || selectedTab == "Configurações") {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
                     contentPadding = PaddingValues(bottom = 28.dp),
@@ -422,6 +434,22 @@ private fun DopingApp(
                     item {
                         OutlinedButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) { Text("Voltar para a conversa") }
                     }
+                }
+            } else if (selectedTab == "Explorar") {
+                LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item { Text("O que você quer fazer?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Escolha uma ferramenta para começar.", color = Color.LightGray, fontSize = 13.sp) }
+                    item { listOf("Pesquisa avançada" to "research", "Gerar imagem" to "image", "Analisar imagem" to "vision", "Criar site" to "html", "Desenvolver aplicativo" to "app", "Criar apresentação" to "slides", "Roteiro de vídeo" to "video").forEach { (label, mode) ->
+                        Card(onClick = { toolMode = mode; selectedTab = "Início"; notice = "Modo $label selecionado. Escreva seu pedido na conversa." }, colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(when(mode) { "research" -> Icons.Default.Search; "image" -> Icons.Default.Image; "vision" -> Icons.Default.Visibility; "html" -> Icons.Default.Language; "app" -> Icons.Default.Code; "slides" -> Icons.Default.Slideshow; else -> Icons.Default.Movie }, null, tint = cyan); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold); Text("Abrir ferramenta no chat", color = Color.LightGray, fontSize = 11.sp) }; Icon(Icons.Default.ChevronRight, null, tint = accent) }
+                        }
+                    } } }
+                    item { Text("Conectores", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp); listOf("Google Drive", "Notion", "GitHub", "YouTube", "Spotify", "Google Maps").forEach { name -> Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Extension, null, tint = cyan); Spacer(Modifier.width(12.dp)); Column { Text(name, color = Color.White); Text("Integração requer autenticação no servidor", color = Color.LightGray, fontSize = 10.sp) }; Spacer(Modifier.weight(1f)); Text("Não conectado", color = Color(0xFFFFC36B), fontSize = 10.sp) } } } }
+                }
+            } else if (selectedTab == "Histórico") {
+                LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { Text("Conversas neste dispositivo", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("O histórico salvo localmente aparece abaixo.", color = Color.LightGray, fontSize = 12.sp) }
+                    if (messages.isEmpty()) item { Text("Nenhuma conversa salva ainda.", color = Color.LightGray) } else item { Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(messages.firstOrNull { it.role == "user" }?.content?.take(90) ?: "Conversa", color = Color.White, fontWeight = FontWeight.SemiBold); Text("${messages.size} mensagens", color = Color.LightGray, fontSize = 11.sp); TextButton(onClick = { selectedTab = "Início" }) { Text("Abrir conversa") } } } }
+                    item { OutlinedButton(onClick = { messages = emptyList(); selectedTab = "Início"; notice = "Histórico desta conversa limpo." }, modifier = Modifier.fillMaxWidth()) { Text("Limpar conversa atual") } }
                 }
             } else if (messages.isEmpty()) {
                 Column(
