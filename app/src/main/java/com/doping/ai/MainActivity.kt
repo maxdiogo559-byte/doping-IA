@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status -> if (status == TextToSpeech.SUCCESS) tts?.language = Locale("pt", "BR") }
         setContent { DopingApp(
-            onSpeak = { text -> tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "doping-answer") },
+            onSpeak = { text, rate, pitch -> tts?.setSpeechRate(rate); tts?.setPitch(pitch); tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "doping-answer") },
             onVoice = { launchVoice() },
             onFile = { uri -> readAttachment(uri) }
         ) }
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String) {
+private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String) {
     val navy = Color(0xFF10131A); val panel = Color(0xFF1B202B); val blue = Color(0xFF9BB8FF)
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
@@ -132,7 +132,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
                                             val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality) } }
                                             messages = updated + ChatMessage("assistant", answer)
                                             attachedText = ""
-                                            if (autoSpeak) onSpeak(answer)
+                                            if (autoSpeak) onSpeak(answer, voiceRate, voicePitch)
                                         } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
                                         finally { busy = false }
                                     }
@@ -179,7 +179,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
                                 Column(Modifier.padding(15.dp)) {
                                     Text(if (msg.role == "user") "Você" else "Doping AI", color = blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(5.dp)); Text(msg.content, color = Color.White, lineHeight = 22.sp)
-                                    if (msg.role == "assistant") TextButton(onClick = { onSpeak(msg.content) }) { Icon(Icons.Default.VolumeUp, null); Text("Ouvir") }
+                                    if (msg.role == "assistant") TextButton(onClick = { onSpeak(msg.content, voiceRate, voicePitch) }) { Icon(Icons.Default.VolumeUp, null); Text("Ouvir") }
                                 }
                             }
                         }
