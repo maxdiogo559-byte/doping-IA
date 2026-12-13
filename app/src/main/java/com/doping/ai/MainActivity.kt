@@ -553,8 +553,7 @@ private fun DopingApp(
                                             Text("INTELIGÊNCIA ARTIFICIAL", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                         }
                                     }
-                                    Text("Olá! Vamos criar
-algo incrível?", color = Color.White, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold)
+                                    Text("Olá! Vamos criar\\nalgo incrível?", color = Color.White, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold)
                                     Text("Converse, pesquise na internet, analise imagens e transforme suas ideias em projetos.", color = Color(0xFFD2D9EA), fontSize = 13.sp, lineHeight = 19.sp)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Button(onClick = { input = "Quero conhecer tudo que você pode fazer." }, colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(14.dp)) {
