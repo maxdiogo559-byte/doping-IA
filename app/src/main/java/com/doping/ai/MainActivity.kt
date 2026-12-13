@@ -12,6 +12,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
 import android.graphics.Paint
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.ByteArrayOutputStream
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PDFBoxResourceLoader.init(applicationContext)
         tts = TextToSpeech(this) { status -> if (status == TextToSpeech.SUCCESS) tts?.language = Locale("pt", "BR") }
         setContent { DopingApp(
             onSpeak = { text, rate, pitch -> tts?.setSpeechRate(rate); tts?.setPitch(pitch); tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "doping-answer") },
@@ -73,8 +77,19 @@ class MainActivity : ComponentActivity() {
         return try {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return "Não foi possível ler o arquivo."
             val name = uri.lastPathSegment ?: "arquivo"
-            if (name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".csv", true) || name.endsWith(".json", true)) String(bytes, Charsets.UTF_8).take(50000)
-            else "Arquivo selecionado: $name (${bytes.size} bytes). Nesta versão, a leitura de conteúdo está habilitada para TXT, MD, CSV e JSON."
+            val mime = contentResolver.getType(uri).orEmpty()
+            when {
+                mime == "application/pdf" || name.endsWith(".pdf", true) -> {
+                    if (bytes.size > 20 * 1024 * 1024) throw IllegalStateException("PDF muito grande. Limite: 20 MB.")
+                    PDDocument.load(bytes).use { document ->
+                        val extracted = PDFTextStripper().getText(document).trim()
+                        if (extracted.isBlank()) "O PDF não contém texto selecionável. Se for um documento digitalizado, envie as páginas como imagens para análise."
+                        else "Conteúdo extraído do PDF ($name):\\n" + extracted.take(60000)
+                    }
+                }
+                mime.startsWith("text/") || name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".csv", true) || name.endsWith(".json", true) -> String(bytes, Charsets.UTF_8).take(50000)
+                else -> "Arquivo selecionado: $name (${bytes.size} bytes). Formatos com leitura de texto: PDF, TXT, MD, CSV e JSON."
+            }
         } catch (e: Exception) { "Falha ao ler arquivo: ${e.message}" }
     }
     private fun encodeImage(uri: Uri): String {
@@ -158,12 +173,13 @@ private fun DopingApp(
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Início") }
     val connectorUserId = remember { appContext.getSharedPreferences("doping_ai_connectors", Context.MODE_PRIVATE).getString("user_id", null) ?: UUID.randomUUID().toString().replace("-", "").also { appContext.getSharedPreferences("doping_ai_connectors", Context.MODE_PRIVATE).edit().putString("user_id", it).apply() } }
-    var autoSpeak by remember { mutableStateOf(false) }
-    var provider by remember { mutableStateOf("pollinations") }
-    var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos. Seja honesto sobre limitações e nunca diga que executou algo que não executou.") }
+    val settingsPrefs = remember { appContext.getSharedPreferences("doping_ai_settings", Context.MODE_PRIVATE) }
+    var autoSpeak by remember { mutableStateOf(settingsPrefs.getBoolean("auto_speak", false)) }
+    var provider by remember { mutableStateOf(settingsPrefs.getString("provider", "pollinations") ?: "pollinations") }
+    var personality by remember { mutableStateOf(settingsPrefs.getString("personality", "Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos. Seja honesto sobre limitações e nunca diga que executou algo que não executou.") ?: "Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos.") }
     var learningNotes by remember { mutableStateOf(appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).getString("lessons", "") ?: "") }
-    var voiceRate by remember { mutableFloatStateOf(1f) }
-    var voicePitch by remember { mutableFloatStateOf(1f) }
+    var voiceRate by remember { mutableFloatStateOf(settingsPrefs.getFloat("voice_rate", 1f)) }
+    var voicePitch by remember { mutableFloatStateOf(settingsPrefs.getFloat("voice_pitch", 1f)) }
     var attachedText by remember { mutableStateOf("") }
     var attachedImage by remember { mutableStateOf("") }
     var toolMode by remember { mutableStateOf("chat") }
@@ -191,6 +207,15 @@ private fun DopingApp(
     }
     val listState = rememberLazyListState()
     val voiceText by MainActivity.voiceResult
+    LaunchedEffect(provider, personality, autoSpeak, voiceRate, voicePitch) {
+        settingsPrefs.edit()
+            .putString("provider", provider)
+            .putString("personality", personality)
+            .putBoolean("auto_speak", autoSpeak)
+            .putFloat("voice_rate", voiceRate)
+            .putFloat("voice_pitch", voicePitch)
+            .apply()
+    }
     LaunchedEffect(messages) {
         appContext.getSharedPreferences("doping_ai_history", Context.MODE_PRIVATE).edit()
             .putString("messages", JSONArray().also { arr ->
