@@ -106,8 +106,8 @@ async function searchDuckDuckGo(query){
  const r=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(query),{headers:{"User-Agent":"Mozilla/5.0 DopingAI/2.1"}});
  if(!r.ok)throw Error("DuckDuckGo indisponível.");
  const html=await r.text();
- const clean=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\\s+/g," ").trim();
- return [...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>[\\s\\S]*?<a[^>]*class="result__snippet"[^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,6).map(m=>{let url=m[1];try{url=new URL(url,"https://duckduckgo.com").searchParams.get("uddg")||url}catch{}return {url,title:clean(m[2]),content:clean(m[3]),source:"DuckDuckGo"}});
+ const clean=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();
+ return [...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi)].slice(0,6).map(m=>{let url=m[1];try{url=new URL(url,"https://duckduckgo.com").searchParams.get("uddg")||url}catch{}return {url,title:clean(m[2]),content:clean(m[3]),source:"DuckDuckGo"}});
 }
 async function searchWikipedia(query){
  const url="https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(query)+"&format=json&utf8=1&srlimit=5";
@@ -131,8 +131,8 @@ app.post("/api/research",async(req,res)=>{try{
  if(!unique.length)throw Error("Os mecanismos de pesquisa não retornaram resultados. Tente novamente.");
  let answer=tavilyAnswer;
  try{
-  const context=unique.map((x,i)=>"["+String(i+1)+"] "+x.title+" — "+x.content+" (Fonte: "+x.source+", "+x.url+")").join("\\n");
-  const synthesized=await raceChatProviders([{role:"user",content:"Pesquise e responda em português brasileiro à pergunta: "+query+"\\nUse somente os resultados abaixo, compare fontes, indique incertezas e cite as fontes pelos números [1], [2] etc.\\n\\n"+context}], "Você é um assistente de pesquisa. Não invente fatos nem fontes. Inclua citações numéricas [n] junto às afirmações.");
+  const context=unique.map((x,i)=>"["+String(i+1)+"] "+x.title+" — "+x.content+" (Fonte: "+x.source+", "+x.url+")").join("\n");
+  const synthesized=await raceChatProviders([{role:"user",content:"Pesquise e responda em português brasileiro à pergunta: "+query+"\nUse somente os resultados abaixo, compare fontes, indique incertezas e cite as fontes pelos números [1], [2] etc.\n\n"+context}], "Você é um assistente de pesquisa. Não invente fatos nem fontes. Inclua citações numéricas [n] junto às afirmações.");
   answer=synthesized.answer;
  }catch(e){if(!answer)answer="Encontrei resultados em mecanismos independentes. Leia os trechos e abra as fontes abaixo para conferir.";}
  res.json({answer,results:unique,engines:settled.map((x,i)=>({name:["DuckDuckGo","Wikipedia","Tavily"][i],ok:x.status==="fulfilled"})),elapsedMs:Date.now()-started});
