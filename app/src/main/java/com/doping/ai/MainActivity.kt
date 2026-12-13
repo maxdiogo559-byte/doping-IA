@@ -440,37 +440,48 @@ private fun DopingApp(
             } else if (selectedTab == "Explorar") {
                 LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), contentPadding = PaddingValues(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item { Text("O que você quer fazer?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Escolha uma ferramenta para começar.", color = Color.LightGray, fontSize = 13.sp) }
-                    item { listOf("Pesquisa avançada" to "research", "Gerar imagem" to "image", "Analisar imagem" to "vision", "Criar site" to "html", "Desenvolver aplicativo" to "app", "Criar apresentação" to "slides", "Roteiro de vídeo" to "video").forEach { (label, mode) ->
-                        Card(onClick = { toolMode = mode; selectedTab = "Início"; notice = "Modo $label selecionado. Escreva seu pedido na conversa." }, colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(when(mode) { "research" -> Icons.Default.Search; "image" -> Icons.Default.Image; "vision" -> Icons.Default.Visibility; "html" -> Icons.Default.Language; "app" -> Icons.Default.Code; "slides" -> Icons.Default.Slideshow; else -> Icons.Default.Movie }, null, tint = cyan); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold); Text("Abrir ferramenta no chat", color = Color.LightGray, fontSize = 11.sp) }; Icon(Icons.Default.ChevronRight, null, tint = accent) }
-                        }
-                    } } }
                     item {
-                        Text("Conectores reais", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Autorize cada serviço com sua própria conta. As credenciais ficam no servidor.", color = Color.LightGray, fontSize = 11.sp)
-                        listOf("Google Drive" to "google", "Notion" to "notion", "GitHub" to "github").forEach { (name, key) ->
-                            Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Extension, null, tint = cyan)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text("OAuth seguro pelo servidor", color = Color.LightGray, fontSize = 10.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("Pesquisa avançada" to "research", "Gerar imagem" to "image", "Analisar imagem" to "vision", "Criar site" to "html", "Desenvolver aplicativo" to "app", "Criar apresentação" to "slides", "Roteiro de vídeo" to "video").forEach { (label, mode) ->
+                                Card(onClick = { toolMode = mode; selectedTab = "Início"; notice = "Modo $label selecionado. Escreva seu pedido na conversa." }, colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(when(mode) { "research" -> Icons.Default.Search; "image" -> Icons.Default.Image; "vision" -> Icons.Default.Visibility; "html" -> Icons.Default.Language; "app" -> Icons.Default.Code; "slides" -> Icons.Default.Slideshow; else -> Icons.Default.Movie }, null, tint = cyan)
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold); Text("Abrir ferramenta no chat", color = Color.LightGray, fontSize = 11.sp) }
+                                        Icon(Icons.Default.ChevronRight, null, tint = accent)
                                     }
-                                    Button(onClick = {
-                                        scope.launch {
-                                            notice = "Abrindo autorização de $name..."
-                                            try {
-                                                val authUrl = withContext(Dispatchers.IO) { startConnector(key, connectorUserId) }
-                                                appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
-                                                notice = "Autorize $name no navegador e depois volte ao app."
-                                            } catch (e: Exception) { notice = e.message ?: "Não foi possível iniciar a conexão." }
-                                        }
-                                    }, colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Conectar", fontSize = 11.sp) }
                                 }
                             }
                         }
-                        Text("Após autorizar, use Testar conexão para conferir a configuração do servidor. Drive lista arquivos, Notion pesquisa páginas e GitHub lista repositórios.", color = Color.LightGray, fontSize = 11.sp)
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Conectores reais", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Autorize cada serviço com sua própria conta. As credenciais ficam no servidor.", color = Color.LightGray, fontSize = 11.sp)
+                            listOf("Google Drive" to "google", "Notion" to "notion", "GitHub" to "github").forEach { (name, key) ->
+                                Card(colors = CardDefaults.cardColors(containerColor = surface), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Extension, null, tint = cyan)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("OAuth pelo servidor", color = Color.LightGray, fontSize = 10.sp)
+                                        }
+                                        Button(onClick = {
+                                            scope.launch {
+                                                notice = "Abrindo autorização de $name..."
+                                                try {
+                                                    val authUrl = withContext(Dispatchers.IO) { startConnector(key, connectorUserId) }
+                                                    appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                                                    notice = "Autorize $name no navegador e depois volte ao app."
+                                                } catch (e: Exception) { notice = e.message ?: "Não foi possível iniciar a conexão." }
+                                            }
+                                        }, colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Conectar", fontSize = 11.sp) }
+                                    }
+                                }
+                            }
+                            Text("Após autorizar, use Testar conexão para conferir a configuração do servidor. Drive lista arquivos, Notion pesquisa páginas e GitHub lista repositórios.", color = Color.LightGray, fontSize = 11.sp)
+                        }
                     }
                 }
             } else if (selectedTab == "Histórico") {
