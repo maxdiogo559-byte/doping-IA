@@ -516,49 +516,120 @@ private fun DopingApp(
                     item { OutlinedButton(onClick = { messages = emptyList(); selectedTab = "Início"; notice = "Histórico desta conversa limpo." }, modifier = Modifier.fillMaxWidth()) { Text("Limpar conversa atual") } }
                 }
             } else if (messages.isEmpty()) {
-                Column(
-                    Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Surface(color = surface2, shape = CircleShape, modifier = Modifier.size(54.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AutoAwesome, "Doping AI", tint = accent, modifier = Modifier.size(28.dp))
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text("DOPING AI", color = cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                Text("Seu assistente inteligente", color = Color.White, fontSize = 14.sp)
+                            }
+                            Surface(color = Color(0xFF14243B), shape = CircleShape) {
+                                Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(7.dp).background(Color(0xFF39D98A), CircleShape))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Pronto para ajudar", color = Color(0xFFD5E7F5), fontSize = 10.sp)
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
-                    Text("Olá! Eu sou a Doping AI.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-                    Text("O que vamos fazer hoje?", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Converse, pesquise, envie arquivos ou desenvolva uma ideia comigo.", color = Color.LightGray, fontSize = 14.sp, lineHeight = 21.sp)
-                    Spacer(Modifier.height(22.dp))
-                    listOf(
-                        "Explique um assunto passo a passo",
-                        "Ajude a criar um aplicativo Android",
-                        "Pesquise informações atuais na internet"
-                    ).forEachIndexed { index, suggestion ->
-                        OutlinedButton(
-                            onClick = {
-                                input = suggestion
-                                if (index == 2) toolMode = "research"
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF14213D))
                         ) {
-                            Icon(
-                                when (index) { 0 -> Icons.Default.Lightbulb; 1 -> Icons.Default.Code; else -> Icons.Default.Search },
-                                null, tint = accent
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(suggestion, modifier = Modifier.weight(1f))
-                            Icon(Icons.Default.ArrowOutward, null, tint = Color.LightGray, modifier = Modifier.size(16.dp))
+                            Box(Modifier.fillMaxWidth().background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF203D70), Color(0xFF29204F), Color(0xFF111A30)))
+                            ).padding(20.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(color = Color(0xFF293E68), shape = RoundedCornerShape(50.dp)) {
+                                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.AutoAwesome, null, tint = cyan, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("INTELIGÊNCIA ARTIFICIAL", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                        }
+                                    }
+                                    Text("Olá! Vamos criar
+algo incrível?", color = Color.White, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold)
+                                    Text("Converse, pesquise na internet, analise imagens e transforme suas ideias em projetos.", color = Color(0xFFD2D9EA), fontSize = 13.sp, lineHeight = 19.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Button(onClick = { input = "Quero conhecer tudo que você pode fazer." }, colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = Color(0xFF071426)), shape = RoundedCornerShape(14.dp)) {
+                                            Text("Começar agora", fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.width(5.dp))
+                                            Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp))
+                                        }
+                                        Box(Modifier.size(76.dp).background(Color(0x3320C7FF), CircleShape), contentAlignment = Alignment.Center) {
+                                            Box(Modifier.size(58.dp).background(Color(0x338B5CFF), CircleShape), contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.SmartToy, "Robô da Doping AI", tint = Color.White, modifier = Modifier.size(39.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        FilterChip(selected = toolMode == "research", onClick = { toolMode = if (toolMode == "research") "chat" else "research" }, label = { Text("Pesquisar") })
-                        FilterChip(selected = toolMode == "image", onClick = { toolMode = if (toolMode == "image") "chat" else "image" }, label = { Text("Criar imagem") })
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("O que você precisa hoje?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { selectedTab = "Explorar" }) { Text("Ver tudo", color = cyan, fontSize = 12.sp) }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                Triple("Pesquisar na web", "Encontre informações e fontes atuais", "research"),
+                                Triple("Criar uma imagem", "Gere imagens a partir de texto", "image"),
+                                Triple("Analisar uma foto", "Envie uma imagem para entender", "vision"),
+                                Triple("Criar site ou aplicativo", "Comece um projeto com IA", "app")
+                            ).chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    pair.forEach { (label, subtitle, mode) ->
+                                        Card(
+                                            onClick = { toolMode = mode; notice = "Modo selecionado: $label" },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = CardDefaults.cardColors(containerColor = surface)
+                                        ) {
+                                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Surface(color = Color(0xFF24345B), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(36.dp)) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(when(mode) { "research" -> Icons.Default.Search; "image" -> Icons.Default.Image; "vision" -> Icons.Default.Visibility; else -> Icons.Default.Code }, null, tint = cyan, modifier = Modifier.size(20.dp))
+                                                    }
+                                                }
+                                                Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(subtitle, color = Color.LightGray, fontSize = 10.sp, lineHeight = 14.sp)
+                                            }
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Card(
+                            onClick = { selectedTab = "Explorar" },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171D35))
+                        ) {
+                            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Extension, null, tint = accent, modifier = Modifier.size(25.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Conecte seus aplicativos", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("Google Drive, Notion e GitHub", color = Color.LightGray, fontSize = 11.sp)
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = cyan)
+                            }
+                        }
+                    }
+                    item {
+                        Text("Dica: toque no campo abaixo para conversar ou use os atalhos para começar.", color = Color(0xFF8995AC), fontSize = 11.sp)
                     }
                 }
             } else {
