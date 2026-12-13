@@ -115,6 +115,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var serverStatus by remember { mutableStateOf("Servidor ainda não verificado.") }
     var showSettings by remember { mutableStateOf(false) }
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
@@ -187,6 +188,10 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                     Text("Anote correções e preferências. A Doping AI enviará essas lições junto às próximas perguntas para evitar repetir erros.", color = Color.LightGray, fontSize = 12.sp)
                     OutlinedTextField(value = learningNotes, onValueChange = { learningNotes = it; appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).edit().putString("lessons", it).apply() }, label = { Text("O que ela deve aprender?") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 7)
                     Spacer(Modifier.height(18.dp))
+                    Text("Servidor e conectores", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Button(onClick = { scope.launch { serverStatus = "Verificando servidor…"; serverStatus = try { withContext(Dispatchers.IO) { requestHealth() } } catch (e: Exception) { "Servidor indisponível: ${e.message}" } } }) { Text("Testar servidor") }
+                    Text(serverStatus, color = Color.LightGray, fontSize = 12.sp)
+                    Spacer(Modifier.height(12.dp))
                     Text("Provedor de IA", color = Color.White)
                     listOf("pollinations" to "IA gratuita automática", "gemini" to "Gemini (chave no servidor)", "openai" to "OpenAI (chave no servidor)").forEach { (id, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = provider == id, onClick = { provider = id }); Text(label, color = Color.White) }
@@ -285,4 +290,24 @@ private fun modeInstructions(mode: String): String = when (mode) {
     "slides" -> "\n\nMODO APRESENTAÇÃO: crie uma apresentação estruturada slide a slide, com título, texto curto, notas do apresentador e sugestões visuais."
     "video" -> "\n\nMODO VÍDEO: crie roteiro, cenas, narração, textos na tela e prompts visuais com duração estimada. Não afirme que renderizou um vídeo."
     else -> ""
+}
+
+private fun requestHealth(): String {
+    val request = Request.Builder().url("$API_BASE/api/health").get().build()
+    http.newCall(request).execute().use { response ->
+        val body = response.body?.string().orEmpty()
+        if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+        val obj = JSONObject(body)
+        val providers = obj.optJSONObject("providers") ?: JSONObject()
+        val connectors = obj.optJSONObject("connectors") ?: JSONObject()
+        return buildString {
+            append(if (obj.optBoolean("ok")) "Servidor online" else "Servidor sem confirmação")
+            append("\\nIA gratuita: ").append(if (providers.optBoolean("freeAI")) "disponível" else "não confirmada")
+            append("\\nPesquisa web: ").append(if (providers.optBoolean("freeSearch")) "disponível" else "não confirmada")
+            append("\\nGeração de imagem: ").append(if (providers.optBoolean("freeImages")) "disponível" else "não confirmada")
+            append("\\nGoogle Drive: ").append(if (connectors.optBoolean("googleDrive")) "configurado no servidor" else "não conectado")
+            append("\\nNotion: ").append(if (connectors.optBoolean("notion")) "configurado no servidor" else "não conectado")
+            append("\\nGitHub: ").append(if (connectors.optBoolean("github")) "configurado no servidor" else "não conectado")
+        }
+    }
 }
