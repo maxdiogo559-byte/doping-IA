@@ -16,6 +16,42 @@ async function gemini(messages,system){
  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content.slice(0,20000)}]}))})});
  const data=await response.json();if(!response.ok)throw new Error(data.error?.message||"Erro na API Gemini.");return data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"Sem resposta.";
 }
+
+async function pollinationsChat(messages,system){
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),40000);
+ try{
+  const r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai-fast",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],temperature:0.65,max_tokens:1200}),signal:controller.signal});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error?.message||d.message||"Pollinations indisponível.");
+  const answer=d.choices?.[0]?.message?.content||d.choices?.[0]?.text;if(!answer)throw Error("Pollinations retornou vazio.");
+  return {answer,provider:"Pollinations",model:d.model||"openai-fast"};
+ }finally{clearTimeout(timer)}
+}
+async function hordeChat(messages,system){
+ const headers={ "Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:2.1:github.com/maxdiogo559-byte/doping-IA" };
+ const modelsResponse=await fetch("https://aihorde.net/api/v2/status/models?type=text&chat=true",{headers:{apikey:"0000000000","Client-Agent":headers["Client-Agent"]}});
+ if(!modelsResponse.ok)throw Error("AI Horde indisponível.");
+ const models=await modelsResponse.json();const available=(Array.isArray(models)?models:[]).filter(x=>(x.count||0)>0&&x.name).sort((a,b)=>(b.count||0)-(a.count||0));
+ if(!available.length)throw Error("Sem workers gratuitos no AI Horde.");
+ const started=await fetch("https://aihorde.net/api/v2/generate/chat/async",{method:"POST",headers,body:JSON.stringify({model:available[0].name,messages:[{role:"system",content:system},...messages.slice(-12).map(m=>({role:m.role,content:m.content.slice(0,8000)}))],max_tokens:700,temperature:0.65,horde:{slow_workers:true,max_context_length:4096,context_fit:"truncate_oldest"}})});
+ const job=await started.json();if(!started.ok||!job.id)throw Error(job.message||"AI Horde recusou a tarefa.");
+ const deadline=Date.now()+90000;
+ while(Date.now()<deadline){
+  await new Promise(r=>setTimeout(r,2200));
+  const r=await fetch("https://aihorde.net/api/v2/generate/chat/status/"+job.id,{headers:{apikey:"0000000000","Client-Agent":headers["Client-Agent"]}});
+  const s=await r.json();if(!r.ok)throw Error("Falha consultando AI Horde.");
+  if(s.faulted)throw Error(s.fault_reason||"AI Horde falhou.");
+  if(s.done||s.generations?.length){const answer=s.generations?.[0]?.message?.content||s.generations?.[0]?.text;if(answer)return {answer,provider:"AI Horde",model:s.generations?.[0]?.model||available[0].name};}
+ }
+ throw Error("AI Horde demorou além do limite.");
+}
+async function raceChatProviders(messages,system){
+ const started=Date.now();const tasks=[pollinationsChat(messages,system),hordeChat(messages,system)];
+ if(process.env.GEMINI_API_KEY)tasks.push(gemini(messages,system).then(answer=>({answer,provider:"Gemini",model:process.env.GEMINI_MODEL||"gemini-2.0-flash"})));
+ if(process.env.OPENAI_API_KEY)tasks.push(openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenAI",model:process.env.OPENAI_MODEL||"gpt-4o-mini"})));
+ try{const winner=await Promise.any(tasks);if(!winner.answer)throw Error("Os provedores não retornaram texto.");return {...winner,elapsedMs:Date.now()-started,parallel:true};}
+ catch(e){const reasons=e.errors?.map(x=>x.message).filter(Boolean)||[];throw Error("Todos os provedores falharam. "+reasons.slice(0,3).join(" | "));}
+}
+
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"Doping AI API",status:"online",uptimeSeconds:Math.floor(process.uptime()),node:process.version,providers:{freeAI:true,freeImages:true,freeSearch:true,pdf:true,vision:!!process.env.POLLINATIONS_API_KEY,openai:!!process.env.OPENAI_API_KEY,gemini:!!process.env.GEMINI_API_KEY,tavily:!!process.env.TAVILY_API_KEY},connectors:{googleDrive:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),notion:!!(process.env.NOTION_CLIENT_ID&&process.env.NOTION_CLIENT_SECRET),github:!!(process.env.GITHUB_CLIENT_ID&&process.env.GITHUB_CLIENT_SECRET)}}));
 app.get("/api/ready",(_req,res)=>res.status(200).json({ready:true,service:"Doping AI API",timestamp:new Date().toISOString()}));
 app.post("/api/chat",async(req,res)=>{try{
@@ -23,18 +59,8 @@ app.post("/api/chat",async(req,res)=>{try{
  if(!Array.isArray(messages)||!messages.length||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"))return res.status(400).json({error:"Envie ao menos uma mensagem válida."});
  if(provider==="openai"){const c=await openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.slice(-24).map(m=>({role:m.role,content:m.content.slice(0,12000)}))]});return res.json({answer:c.choices[0]?.message?.content||"Sem resposta."})}
  if(provider==="gemini")return res.json({answer:await gemini(messages.slice(-24),system)});
- // Rota síncrona sem chave: evita a fila de workers do AI Horde.
- if(provider==="pollinations"){
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);
-  try{
-   const response=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai-fast",messages:[{role:"system",content:system},...messages.slice(-16).map(m=>({role:m.role,content:m.content.slice(0,10000)}))],temperature:0.7,max_tokens:1200}),signal:controller.signal});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(data.error?.message||data.message||"O serviço rápido gratuito está temporariamente indisponível.");
-   const answer=data.choices?.[0]?.message?.content||data.choices?.[0]?.text;
-   if(!answer)throw new Error("O serviço gratuito retornou uma resposta vazia.");
-   return res.json({answer,model:data.model||"openai-fast"});
-  }catch(err){console.warn("Provedor rápido indisponível; usando fila alternativa:",err.message)}finally{clearTimeout(timer)}
- }
+ // Dispara os provedores simultaneamente e devolve o primeiro resultado válido.
+ if(provider==="pollinations")return res.json(await raceChatProviders(messages.slice(-16),system));
  const headers={"Content-Type":"application/json",apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"};
  const mr=await fetch("https://aihorde.net/api/v2/status/models?type=text&chat=true",{headers:{apikey:"0000000000","Client-Agent":"DopingAI:1.0:github.com/maxdiogo559-byte/doping-IA"}});
  if(!mr.ok)throw Error("A IA gratuita está indisponível no momento.");
