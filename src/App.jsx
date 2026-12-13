@@ -1,12 +1,12 @@
 import React,{useEffect,useRef,useState} from "react";
-import {Bot,Plus,Send,Settings,Sparkles,Mic,Image as ImageIcon,Search,Globe,Copy,Volume2,X,Paperclip,FileDown,Menu,SlidersHorizontal,Palette,UserRound,MessageSquare,ChevronDown,Trash2,PanelLeftClose,Code2} from "lucide-react";
+import {Bot,Plus,Send,Settings,Sparkles,Mic,Image as ImageIcon,Search,Globe,Copy,Volume2,X,Paperclip,FileDown,Menu,SlidersHorizontal,Palette,UserRound,MessageSquare,ChevronDown,Trash2,PanelLeftClose,Code2,Camera as CameraIcon} from "lucide-react";
 import { jsPDF } from "jspdf";
 import * as pdfjsLib from "pdfjs-dist";
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 import Markdown from "./Markdown.jsx";
 import {api} from "./lib/api.js";
 import { SpeechRecognition } from "@capacitor-community/speech-recognition";
-import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
+import { Camera as NativeCamera, CameraResultType, CameraSource } from "@capacitor/camera";
 const ideas=["Explique um assunto de forma simples","Monte um plano de estudos","Ajude com uma ideia de projeto","Resuma um texto para mim"];
 const defaults={theme:"dark",accent:"#8fb3ff",fontSize:"normal",custom:"",tone:"equilibrado",detail:"normal",enterSend:true};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -64,7 +64,7 @@ export default function App(){
  async function config(){S(true);try{H(await api("/api/health"))}catch{H(null)}}
  async function takePhoto(){
   try{
-   const photo=await Camera.getPhoto({quality:85,allowEditing:false,resultType:CameraResultType.Base64,source:CameraSource.Prompt,promptLabelHeader:"Adicionar imagem",promptLabelPhoto:"Escolher da galeria",promptLabelPicture:"Tirar foto"});
+   const photo=await NativeCamera.getPhoto({quality:85,allowEditing:false,resultType:CameraResultType.Base64,source:CameraSource.Prompt,promptLabelHeader:"Adicionar imagem",promptLabelPhoto:"Escolher da galeria",promptLabelPicture:"Tirar foto"});
    if(!photo.base64String)throw new Error("A câmera não retornou uma imagem.");
    const mime=photo.format==="png"?"image/png":"image/jpeg";
    ATT({kind:"image",name:"foto-"+Date.now()+"."+photo.format,dataUrl:"data:"+mime+";base64,"+photo.base64String});
