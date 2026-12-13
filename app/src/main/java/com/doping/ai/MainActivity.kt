@@ -3,6 +3,8 @@ package com.doping.ai
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import android.util.Base64
 import android.graphics.BitmapFactory
@@ -97,6 +99,8 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
     var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza e exemplos.") }
+    val appContext = LocalContext.current
+    var learningNotes by remember { mutableStateOf(appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).getString("lessons", "") ?: "") }
     var voiceRate by remember { mutableFloatStateOf(1f) }
     var voicePitch by remember { mutableFloatStateOf(1f) }
     var attachedText by remember { mutableStateOf("") }
@@ -129,9 +133,10 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
                                         try {
-                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality) } }
+                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
                                             messages = updated + ChatMessage("assistant", answer)
                                             attachedText = ""
+                                            toolMode = "chat"
                                             if (autoSpeak) onSpeak(answer, voiceRate, voicePitch)
                                         } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
                                         finally { busy = false }
@@ -149,6 +154,10 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                 Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
                     Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Memória de aprendizado", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Anote correções e preferências. A Doping AI enviará essas lições junto às próximas perguntas para evitar repetir erros.", color = Color.LightGray, fontSize = 12.sp)
+                    OutlinedTextField(value = learningNotes, onValueChange = { learningNotes = it; appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).edit().putString("lessons", it).apply() }, label = { Text("O que ela deve aprender?") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 7)
                     Spacer(Modifier.height(18.dp))
                     Text("Provedor de IA", color = Color.White)
                     listOf("pollinations" to "IA gratuita automática", "gemini" to "Gemini (chave no servidor)", "openai" to "OpenAI (chave no servidor)").forEach { (id, label) ->
