@@ -52,7 +52,7 @@ async function compatibleProvider(name,baseURL,apiKey,model,messages,system){
  return {answer,provider:name,model:response.model||model};
 }
 async function raceChatProviders(messages,system){
- const started=Date.now();const tasks=[pollinationsChat(messages,system),hordeChat(messages,system)];
+ const started=Date.now();let tasks=[pollinationsChat(messages,system),hordeChat(messages,system)];
  if(process.env.GEMINI_API_KEY)tasks.push(gemini(messages,system).then(answer=>({answer,provider:"Gemini",model:process.env.GEMINI_MODEL||"gemini-2.0-flash"})));
  if(process.env.OPENAI_API_KEY)tasks.push(openai().chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"OpenAI",model:process.env.OPENAI_MODEL||"gpt-4o-mini"})));
  if(process.env.GROQ_API_KEY)tasks.push(new OpenAI({apiKey:process.env.GROQ_API_KEY,baseURL:"https://api.groq.com/openai/v1"}).chat.completions.create({model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile",messages:[{role:"system",content:system},...messages.map(m=>({role:m.role,content:m.content.slice(0,10000)}))],max_tokens:1200}).then(r=>({answer:r.choices[0]?.message?.content||"",provider:"Groq",model:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"})));
