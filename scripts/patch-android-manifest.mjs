@@ -14,10 +14,10 @@ const permissions = [
 ];
 for (const permission of permissions) {
   const tag = `<uses-permission android:name="${permission}"`;
-  if (!xml.includes(tag)) xml = xml.replace("<application", `${tag} />\\n    <application`);
+  if (!xml.includes(tag)) xml = xml.replace("<application", `${tag} />\n    <application`);
 }
 if (!xml.includes('android.hardware.camera"')) {
-  xml = xml.replace("<application", '<uses-feature android:name="android.hardware.camera" android:required="false" />\\n    <application');
+  xml = xml.replace("<application", '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application');
 }
 fs.writeFileSync(manifest, xml);
 console.log("Permissões Android adicionadas ao manifesto.");
