@@ -125,6 +125,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var attachedText by remember { mutableStateOf("") }
     var attachedImage by remember { mutableStateOf("") }
     var toolMode by remember { mutableStateOf("chat") }
+    val buildModes = listOf("html" to "HTML/Site", "app" to "App", "slides" to "Slides", "video" to "Vídeo")
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) try { attachedImage = onImageUri(uri); notice = "Imagem anexada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao abrir imagem." } }
     val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap -> if (bitmap != null) try { attachedImage = onImageBitmap(bitmap); notice = "Foto capturada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao processar foto." } }
@@ -145,9 +146,12 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
         }, bottomBar = {
             Column(Modifier.background(navy).navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 if (notice.isNotBlank()) { Text(notice, color = blue, fontSize = 12.sp); Spacer(Modifier.height(5.dp)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    buildModes.forEach { (mode, label) -> FilterChip(selected = toolMode == mode, onClick = { toolMode = if (toolMode == mode) "chat" else mode; notice = if (toolMode == "chat") "Modo de conversa." else "Modo de criação: $label. Descreva o que deseja." }, label = { Text(label, fontSize = 11.sp) }) }
+                }
                 Surface(color = panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(8.dp)) {
-                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (toolMode == "image") "Descreva a imagem que deseja gerar…" else if (toolMode == "research") "O que deseja pesquisar na web?" else if (toolMode == "vision") "O que deseja saber sobre a imagem?" else "Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (toolMode == "image") "Descreva a imagem que deseja gerar…" else if (toolMode == "research") "O que deseja pesquisar na web?" else if (toolMode == "vision") "O que deseja saber sobre a imagem?" else if (toolMode == "html") "Descreva o site ou HTML que deseja criar…" else if (toolMode == "app") "Descreva o aplicativo que deseja desenvolver…" else if (toolMode == "slides") "Descreva a apresentação que deseja criar…" else if (toolMode == "video") "Descreva o vídeo e o roteiro desejado…" else "Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("text/*", "application/json", "application/pdf")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { imagePicker.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, "Galeria", tint = Color.LightGray) }; IconButton(onClick = { cameraPicker.launch(null) }) { Icon(Icons.Default.PhotoCamera, "Câmera", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
@@ -156,7 +160,7 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
                                         try {
-                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); "vision" -> requestVision(attachedImage, question.ifBlank { "Descreva detalhadamente esta imagem em português brasileiro." }); else -> requestChat(updated, provider, personality + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
+                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); "vision" -> requestVision(attachedImage, question.ifBlank { "Descreva detalhadamente esta imagem em português brasileiro." }); else -> requestChat(updated, provider, personality + modeInstructions(toolMode) + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
                                             messages = updated + ChatMessage("assistant", answer)
                                             attachedText = ""
                                             attachedImage = ""
@@ -274,3 +278,11 @@ private fun loadMessages(context: Context): List<ChatMessage> = try {
     val arr = JSONArray(raw)
     (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { ChatMessage(it.optString("role", "user"), it.optString("content")) } }
 } catch (_: Exception) { emptyList() }
+
+private fun modeInstructions(mode: String): String = when (mode) {
+    "html" -> "\\n\\nMODO CRIAR SITE/HTML: entregue um arquivo HTML completo, funcional, responsivo e autocontido, com CSS e JavaScript embutidos quando possível. Explique como salvar como index.html. Não afirme que publicou o site."
+    "app" -> "\\n\\nMODO DESENVOLVER APLICATIVO: proponha arquitetura, estrutura de arquivos e código executável por etapas. Inclua instruções de build e testes. Não afirme que compilou um APK se não compilou."
+    "slides" -> "\\n\\nMODO APRESENTAÇÃO: crie uma apresentação estruturada slide a slide, com título, texto curto, notas do apresentador e sugestões visuais."
+    "video" -> "\\n\\nMODO VÍDEO: crie roteiro, cenas, narração, textos na tela e prompts visuais com duração estimada. Não afirme que renderizou um vídeo."
+    else -> ""
+}
