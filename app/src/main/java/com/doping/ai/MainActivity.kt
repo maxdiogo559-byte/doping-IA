@@ -87,7 +87,13 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
     var notice by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var autoSpeak by remember { mutableStateOf(false) }
-    var provider by remember { mutableStateOf("pollinations") }\n    var personality by remember { mutableStateOf(personality) }\n    var voiceRate by remember { mutableFloatStateOf(1f) }\n    var voicePitch by remember { mutableFloatStateOf(1f) }\n    var attachedText by remember { mutableStateOf("") }\n    var toolMode by remember { mutableStateOf("chat") }\n    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
+    var provider by remember { mutableStateOf("pollinations") }
+    var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza e exemplos.") }
+    var voiceRate by remember { mutableFloatStateOf(1f) }
+    var voicePitch by remember { mutableFloatStateOf(1f) }
+    var attachedText by remember { mutableStateOf("") }
+    var toolMode by remember { mutableStateOf("chat") }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
     val scope = rememberCoroutineScope()
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android." }
     val listState = rememberLazyListState()
@@ -110,13 +116,14 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
-                                val question = input.trim() + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else "" + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else ""
+                                val question = input.trim() + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else ""
                                 if (question.isNotEmpty() && !busy) {
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
                                         try {
                                             val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality) } }
-                                            messages = updated + ChatMessage("assistant", answer)\n                                            attachedText = ""
+                                            messages = updated + ChatMessage("assistant", answer)
+                                            attachedText = ""
                                             if (autoSpeak) onSpeak(answer)
                                         } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
                                         finally { busy = false }
@@ -132,13 +139,18 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
         ) { padding ->
             if (showSettings) {
                 Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                    Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)\n                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)\n                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+                    Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
                     Spacer(Modifier.height(18.dp))
                     Text("Provedor de IA", color = Color.White)
                     listOf("pollinations" to "IA gratuita automática", "gemini" to "Gemini (chave no servidor)", "openai" to "OpenAI (chave no servidor)").forEach { (id, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = provider == id, onClick = { provider = id }); Text(label, color = Color.White) }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = autoSpeak, onCheckedChange = { autoSpeak = it }); Spacer(Modifier.width(8.dp)); Text("Ler respostas em voz alta", color = Color.White) }\n                    Text("Velocidade da voz: ${"%.1f".format(voiceRate)}x", color = Color.White)\n                    Slider(value = voiceRate, onValueChange = { voiceRate = it }, valueRange = 0.7f..1.5f)\n                    Text("Tom da voz: ${"%.1f".format(voicePitch)}", color = Color.White)\n                    Slider(value = voicePitch, onValueChange = { voicePitch = it }, valueRange = 0.7f..1.4f)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = autoSpeak, onCheckedChange = { autoSpeak = it }); Spacer(Modifier.width(8.dp)); Text("Ler respostas em voz alta", color = Color.White) }
+                    Text("Velocidade da voz: ${"%.1f".format(voiceRate)}x", color = Color.White)
+                    Slider(value = voiceRate, onValueChange = { voiceRate = it }, valueRange = 0.7f..1.5f)
+                    Text("Tom da voz: ${"%.1f".format(voicePitch)}", color = Color.White)
+                    Slider(value = voicePitch, onValueChange = { voicePitch = it }, valueRange = 0.7f..1.4f)
                     Spacer(Modifier.height(12.dp)); Button(onClick = { showSettings = false }) { Text("Concluído") }
                 }
             } else if (messages.isEmpty()) {
@@ -174,7 +186,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
 private fun requestChat(history: List<ChatMessage>, provider: String, personality: String): String {
     val arr = JSONArray()
     history.takeLast(20).forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) }
-    val payload = JSONObject().put("provider", provider).put("system", "Você é Doping AI. Responda sempre em português brasileiro, com clareza e precisão.").put("messages", arr)
+    val payload = JSONObject().put("provider", provider).put("system", personality).put("messages", arr)
     val request = Request.Builder().url("$API_BASE/api/chat").post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
     http.newCall(request).execute().use { response ->
         val body = response.body?.string().orEmpty()
