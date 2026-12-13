@@ -134,8 +134,19 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Unit, onFile: (Uri) -> String, onImageUri: (Uri) -> String, onImageBitmap: (Bitmap) -> String, onShare: (String) -> Unit, onSavePdf: (Uri, String) -> Unit) {
-    val navy = Color(0xFF10131A); val panel = Color(0xFF1B202B); val blue = Color(0xFF9BB8FF)
+private fun DopingApp(
+    onSpeak: (String, Float, Float) -> Unit,
+    onVoice: () -> Unit,
+    onFile: (Uri) -> String,
+    onImageUri: (Uri) -> String,
+    onImageBitmap: (Bitmap) -> String,
+    onShare: (String) -> Unit,
+    onSavePdf: (Uri, String) -> Unit
+) {
+    val bg = Color(0xFF131416)
+    val surface = Color(0xFF1E2023)
+    val surface2 = Color(0xFF292C30)
+    val accent = Color(0xFFA8C7FA)
     val appContext = LocalContext.current
     var messages by remember { mutableStateOf(loadMessages(appContext)) }
     var input by remember { mutableStateOf("") }
@@ -145,115 +156,368 @@ private fun DopingApp(onSpeak: (String, Float, Float) -> Unit, onVoice: () -> Un
     var showSettings by remember { mutableStateOf(false) }
     var autoSpeak by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf("pollinations") }
-    var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza e exemplos.") }
+    var personality by remember { mutableStateOf("Você é Doping AI. Responda em português brasileiro, com clareza, precisão e exemplos. Seja honesto sobre limitações e nunca diga que executou algo que não executou.") }
     var learningNotes by remember { mutableStateOf(appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).getString("lessons", "") ?: "") }
     var voiceRate by remember { mutableFloatStateOf(1f) }
     var voicePitch by remember { mutableFloatStateOf(1f) }
     var attachedText by remember { mutableStateOf("") }
     var attachedImage by remember { mutableStateOf("") }
     var toolMode by remember { mutableStateOf("chat") }
-    val buildModes = listOf("html" to "HTML/Site", "app" to "App", "slides" to "Slides", "video" to "Vídeo")
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { attachedText = onFile(uri); notice = "Arquivo carregado. Faça uma pergunta sobre ele." } }
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> if (uri != null) try { onSavePdf(uri, messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }); notice = "PDF salvo com sucesso." } catch (e: Exception) { notice = e.message ?: "Falha ao gerar PDF." } }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) try { attachedImage = onImageUri(uri); notice = "Imagem anexada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao abrir imagem." } }
-    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap -> if (bitmap != null) try { attachedImage = onImageBitmap(bitmap); notice = "Foto capturada. Peça para analisar."; toolMode = "vision" } catch (e: Exception) { notice = e.message ?: "Falha ao processar foto." } }
+    val buildModes = listOf("html" to "Site", "app" to "Aplicativo", "slides" to "Apresentação", "video" to "Roteiro de vídeo")
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { attachedText = onFile(uri); notice = "Arquivo anexado. Faça uma pergunta sobre ele." }
+    }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) try {
+            onSavePdf(uri, messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content })
+            notice = "PDF salvo com sucesso."
+        } catch (e: Exception) { notice = e.message ?: "Falha ao gerar PDF." }
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) try { attachedImage = onImageUri(uri); notice = "Imagem anexada. Pergunte o que deseja analisar."; toolMode = "vision" }
+        catch (e: Exception) { notice = e.message ?: "Falha ao abrir imagem." }
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) try { attachedImage = onImageBitmap(bitmap); notice = "Foto pronta para análise."; toolMode = "vision" }
+        catch (e: Exception) { notice = e.message ?: "Falha ao processar foto." }
+    }
     val scope = rememberCoroutineScope()
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android." }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onVoice() else notice = "Permissão do microfone negada. Ative-a nas configurações do Android."
+    }
     val listState = rememberLazyListState()
     val voiceText by MainActivity.voiceResult
-    LaunchedEffect(messages) { appContext.getSharedPreferences("doping_ai_history", Context.MODE_PRIVATE).edit().putString("messages", JSONArray().also { arr -> messages.takeLast(100).forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) } }.toString()).apply() }
-    LaunchedEffect(voiceText) { if (voiceText.isNotBlank()) { input = (input + " " + voiceText).trim(); MainActivity.voiceResult.value = "" } }
-    LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
-    MaterialTheme(colorScheme = darkColorScheme(primary = blue, background = navy, surface = panel)) {
-        Scaffold(containerColor = navy, topBar = {
-            TopAppBar(
-                title = { Row(verticalAlignment = Alignment.CenterVertically) { Image(painter = painterResource(id = R.drawable.ic_launcher), contentDescription = "Ícone Doping AI", modifier = Modifier.size(38.dp)); Spacer(Modifier.width(10.dp)); Column { Text("Doping AI", fontWeight = FontWeight.Bold); Text("Assistente inteligente", fontSize = 11.sp, color = Color.LightGray) } } },
-                actions = { IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) { Icon(Icons.Default.Share, "Compartilhar conversa", tint = Color.White) }; IconButton(onClick = { if (messages.isNotEmpty()) pdfPicker.launch("DopingAI-conversa.pdf") else notice = "Não há conversa para exportar." }) { Icon(Icons.Default.PictureAsPdf, "Exportar PDF", tint = Color.White) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Tune, "Configurações", tint = Color.White) }; IconButton(onClick = { messages = emptyList(); notice = "Nova conversa iniciada." }) { Icon(Icons.Default.Add, "Nova conversa", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = navy)
-            )
-        }, bottomBar = {
-            Column(Modifier.background(navy).navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                if (notice.isNotBlank()) { Text(notice, color = blue, fontSize = 12.sp); Spacer(Modifier.height(5.dp)) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    buildModes.forEach { (mode, label) -> FilterChip(selected = toolMode == mode, onClick = { toolMode = if (toolMode == mode) "chat" else mode; notice = if (toolMode == "chat") "Modo de conversa." else "Modo de criação: $label. Descreva o que deseja." }, label = { Text(label, fontSize = 11.sp) }) }
-                }
-                Surface(color = panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(8.dp)) {
-                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (toolMode == "image") "Descreva a imagem que deseja gerar…" else if (toolMode == "research") "O que deseja pesquisar na web?" else if (toolMode == "vision") "O que deseja saber sobre a imagem?" else if (toolMode == "html") "Descreva o site ou HTML que deseja criar…" else if (toolMode == "app") "Descreva o aplicativo que deseja desenvolver…" else if (toolMode == "slides") "Descreva a apresentação que deseja criar…" else if (toolMode == "video") "Descreva o vídeo e o roteiro desejado…" else "Pergunte qualquer coisa…", color = Color.Gray) }, minLines = 1, maxLines = 5, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("text/*", "application/json", "application/pdf")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { imagePicker.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, "Galeria", tint = Color.LightGray) }; IconButton(onClick = { cameraPicker.launch(null) }) { Icon(Icons.Default.PhotoCamera, "Câmera", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
-                            FilledIconButton(onClick = {
-                                val question = input.trim() + if (attachedText.isNotBlank()) "\n\nConteúdo do arquivo anexado:\n" + attachedText else ""
-                                if (question.isNotEmpty() && !busy) {
-                                    val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
-                                    scope.launch {
-                                        try {
-                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); "vision" -> requestVision(attachedImage, question.ifBlank { "Descreva detalhadamente esta imagem em português brasileiro." }); else -> requestChat(updated, provider, personality + modeInstructions(toolMode) + if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário para melhorar respostas futuras:\n" + learningNotes) } }
-                                            messages = updated + ChatMessage("assistant", answer)
-                                            attachedText = ""
-                                            attachedImage = ""
-                                            toolMode = "chat"
-                                            if (autoSpeak) onSpeak(answer, voiceRate, voicePitch)
-                                        } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
-                                        finally { busy = false }
+    LaunchedEffect(messages) {
+        appContext.getSharedPreferences("doping_ai_history", Context.MODE_PRIVATE).edit()
+            .putString("messages", JSONArray().also { arr ->
+                messages.takeLast(100).forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) }
+            }.toString()).apply()
+    }
+    LaunchedEffect(voiceText) {
+        if (voiceText.isNotBlank()) { input = (input + " " + voiceText).trim(); MainActivity.voiceResult.value = "" }
+    }
+    LaunchedEffect(messages.size, busy) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    }
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = surface)) {
+        Scaffold(
+            containerColor = bg,
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { showSettings = !showSettings; notice = "" }) {
+                            Icon(if (showSettings) Icons.Default.ArrowBack else Icons.Default.Menu, if (showSettings) "Voltar" else "Menu", tint = Color.White)
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(if (showSettings) "Configurações" else "Doping AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+                            if (!showSettings) Text("Assistente inteligente", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    },
+                    actions = {
+                        if (!showSettings) {
+                            IconButton(onClick = { if (messages.isNotEmpty()) onShare(messages.joinToString("\n\n") { (if (it.role == "user") "Você: " else "Doping AI: ") + it.content }) else notice = "Não há conversa para compartilhar." }) {
+                                Icon(Icons.Default.Share, "Compartilhar", tint = Color.White)
+                            }
+                            IconButton(onClick = { if (messages.isNotEmpty()) pdfPicker.launch("DopingAI-conversa.pdf") else notice = "Não há conversa para exportar." }) {
+                                Icon(Icons.Default.PictureAsPdf, "Exportar PDF", tint = Color.White)
+                            }
+                            IconButton(onClick = { messages = emptyList(); attachedText = ""; attachedImage = ""; toolMode = "chat"; notice = "Nova conversa iniciada." }) {
+                                Icon(Icons.Default.Add, "Nova conversa", tint = Color.White)
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = bg)
+                )
+            },
+            bottomBar = {
+                if (!showSettings) {
+                    Column(
+                        Modifier.fillMaxWidth().background(bg).navigationBarsPadding().imePadding()
+                            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+                    ) {
+                        if (toolMode != "chat") {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                                Surface(color = surface2, shape = RoundedCornerShape(20.dp)) {
+                                    Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.AutoAwesome, null, tint = accent, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            when (toolMode) {
+                                                "research" -> "Pesquisa na web"
+                                                "image" -> "Gerar imagem"
+                                                "vision" -> "Analisar imagem"
+                                                else -> buildModes.firstOrNull { it.first == toolMode }?.second ?: "Modo especial"
+                                            },
+                                            color = Color.White, fontSize = 12.sp
+                                        )
+                                        IconButton(onClick = { toolMode = "chat" }, modifier = Modifier.size(24.dp)) {
+                                            Icon(Icons.Default.Close, "Fechar modo", tint = Color.LightGray, modifier = Modifier.size(15.dp))
+                                        }
                                     }
                                 }
-                            }, enabled = !busy && input.isNotBlank()) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Send, "Enviar") }
+                            }
                         }
+                        if (attachedText.isNotBlank() || attachedImage.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                                Icon(Icons.Default.AttachFile, null, tint = accent, modifier = Modifier.size(16.dp))
+                                Text(if (attachedImage.isNotBlank()) "Imagem anexada" else "Arquivo anexado", color = Color.LightGray, fontSize = 12.sp)
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(onClick = { attachedText = ""; attachedImage = ""; if (toolMode == "vision") toolMode = "chat" }) { Text("Remover") }
+                            }
+                        }
+                        Surface(color = surface, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                OutlinedTextField(
+                                    value = input,
+                                    onValueChange = { input = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = {
+                                        Text(
+                                            when (toolMode) {
+                                                "research" -> "O que você quer pesquisar?"
+                                                "image" -> "Descreva a imagem para criar..."
+                                                "vision" -> "Pergunte sobre a imagem..."
+                                                "html" -> "Descreva o site que deseja..."
+                                                "app" -> "Descreva o aplicativo..."
+                                                "slides" -> "Qual apresentação vamos criar?"
+                                                "video" -> "Descreva o vídeo..."
+                                                else -> "Pergunte à Doping AI"
+                                            },
+                                            color = Color(0xFFB7BBC2)
+                                        )
+                                    },
+                                    minLines = 1,
+                                    maxLines = 5,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        cursorColor = accent
+                                    )
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    IconButton(onClick = { filePicker.launch(arrayOf("text/*", "application/json", "application/pdf")) }) {
+                                        Icon(Icons.Default.Add, "Anexar arquivo", tint = Color.White)
+                                    }
+                                    IconButton(onClick = { imagePicker.launch("image/*") }) {
+                                        Icon(Icons.Default.Image, "Escolher imagem", tint = Color.White)
+                                    }
+                                    IconButton(onClick = { cameraPicker.launch(null) }) {
+                                        Icon(Icons.Default.PhotoCamera, "Tirar foto", tint = Color.White)
+                                    }
+                                    IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
+                                        Icon(Icons.Default.Mic, "Falar", tint = accent)
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    FilledIconButton(
+                                        onClick = {
+                                            val question = input.trim() + if (attachedText.isNotBlank()) "\n\nConteúdo do arquivo anexado:\n" + attachedText else ""
+                                            if ((question.isNotBlank() || attachedImage.isNotBlank()) && !busy) {
+                                                val safeQuestion = if (question.isBlank()) "Analise a imagem anexada detalhadamente em português brasileiro." else question
+                                                val updated = messages + ChatMessage("user", safeQuestion)
+                                                messages = updated
+                                                input = ""
+                                                busy = true
+                                                notice = ""
+                                                scope.launch {
+                                                    try {
+                                                        val answer = withContext(Dispatchers.IO) {
+                                                            when (toolMode) {
+                                                                "research" -> requestResearch(safeQuestion)
+                                                                "image" -> requestImage(safeQuestion)
+                                                                "vision" -> requestVision(attachedImage, safeQuestion)
+                                                                else -> requestChat(
+                                                                    updated, provider,
+                                                                    personality + modeInstructions(toolMode) +
+                                                                        if (learningNotes.isBlank()) "" else "\n\nAprendizados salvos pelo usuário:\n" + learningNotes
+                                                                )
+                                                            }
+                                                        }
+                                                        messages = updated + ChatMessage("assistant", answer)
+                                                        attachedText = ""
+                                                        attachedImage = ""
+                                                        toolMode = "chat"
+                                                        if (autoSpeak) onSpeak(answer, voiceRate, voicePitch)
+                                                    } catch (e: Exception) {
+                                                        notice = e.message ?: "Falha ao conversar com o servidor."
+                                                    } finally { busy = false }
+                                                }
+                                            }
+                                        },
+                                        enabled = !busy && (input.isNotBlank() || attachedImage.isNotBlank()),
+                                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = accent, contentColor = Color(0xFF17202D))
+                                    ) {
+                                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Default.ArrowUpward, "Enviar")
+                                    }
+                                }
+                            }
+                        }
+                        if (notice.isNotBlank()) {
+                            Text(notice, color = accent, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 5.dp))
+                        }
+                        Text("A Doping AI pode cometer erros. Confira informações importantes.", color = Color(0xFF858A92), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 5.dp))
                     }
                 }
-                Text("A IA pode cometer erros. Confira informações importantes.", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
             }
-        }
         ) { padding ->
             if (showSettings) {
-                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                    Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Memória de aprendizado", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("Anote correções e preferências. A Doping AI enviará essas lições junto às próximas perguntas para evitar repetir erros.", color = Color.LightGray, fontSize = 12.sp)
-                    OutlinedTextField(value = learningNotes, onValueChange = { learningNotes = it; appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).edit().putString("lessons", it).apply() }, label = { Text("O que ela deve aprender?") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 7)
-                    Spacer(Modifier.height(18.dp))
-                    Text("Servidor e conectores", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Button(onClick = { scope.launch { serverStatus = "Verificando servidor…"; serverStatus = try { withContext(Dispatchers.IO) { requestHealth() } } catch (e: Exception) { "Servidor indisponível: ${e.message}" } } }) { Text("Testar servidor") }
-                    Text(serverStatus, color = Color.LightGray, fontSize = 12.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Provedor de IA", color = Color.White)
-                    listOf("pollinations" to "IA gratuita automática", "gemini" to "Gemini (chave no servidor)", "openai" to "OpenAI (chave no servidor)").forEach { (id, label) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = provider == id, onClick = { provider = id }); Text(label, color = Color.White) }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp),
+                    contentPadding = PaddingValues(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        Text("Personalização", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Instruções da IA") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(checked = autoSpeak, onCheckedChange = { autoSpeak = it }); Spacer(Modifier.width(8.dp)); Text("Ler respostas em voz alta", color = Color.White) }
-                    Text("Velocidade da voz: ${"%.1f".format(voiceRate)}x", color = Color.White)
-                    Slider(value = voiceRate, onValueChange = { voiceRate = it }, valueRange = 0.7f..1.5f)
-                    Text("Tom da voz: ${"%.1f".format(voicePitch)}", color = Color.White)
-                    Slider(value = voicePitch, onValueChange = { voicePitch = it }, valueRange = 0.7f..1.4f)
-                    Spacer(Modifier.height(12.dp)); Button(onClick = { showSettings = false }) { Text("Concluído") }
+                    item {
+                        Text("Memória", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Salve preferências e correções que serão enviadas junto às próximas perguntas. Isso não altera nem treina o modelo.", color = Color.LightGray, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = learningNotes,
+                            onValueChange = {
+                                learningNotes = it
+                                appContext.getSharedPreferences("doping_ai_memory", Context.MODE_PRIVATE).edit().putString("lessons", it).apply()
+                            },
+                            label = { Text("O que a IA deve levar em conta?") },
+                            modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 7
+                        )
+                    }
+                    item {
+                        Text("Modelo e servidor", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        listOf("pollinations" to "Automático — provedores públicos e configurados", "gemini" to "Gemini — requer chave no servidor", "openai" to "OpenAI — requer chave no servidor").forEach { (id, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = provider == id, onClick = { provider = id })
+                                Text(label, color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    serverStatus = "Verificando servidor..."
+                                    serverStatus = try { withContext(Dispatchers.IO) { requestHealth() } }
+                                    catch (e: Exception) { "Servidor indisponível: " + (e.message ?: "erro desconhecido") }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = surface2, contentColor = Color.White)
+                        ) { Icon(Icons.Default.Cloud, null); Spacer(Modifier.width(8.dp)); Text("Testar conexão") }
+                        Text(serverStatus, color = Color.LightGray, fontSize = 12.sp)
+                    }
+                    item {
+                        Text("Voz", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = autoSpeak, onCheckedChange = { autoSpeak = it })
+                            Spacer(Modifier.width(8.dp))
+                            Text("Ler respostas automaticamente", color = Color.White, fontSize = 13.sp)
+                        }
+                        Text("Velocidade: " + "%.1f".format(voiceRate) + "x", color = Color.White, fontSize = 12.sp)
+                        Slider(value = voiceRate, onValueChange = { voiceRate = it }, valueRange = 0.7f..1.5f)
+                        Text("Tom: " + "%.1f".format(voicePitch), color = Color.White, fontSize = 12.sp)
+                        Slider(value = voicePitch, onValueChange = { voicePitch = it }, valueRange = 0.7f..1.4f)
+                    }
+                    item {
+                        OutlinedButton(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) { Text("Voltar para a conversa") }
+                    }
                 }
             } else if (messages.isEmpty()) {
-                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(color = panel, shape = CircleShape, modifier = Modifier.size(76.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AutoAwesome, null, tint = blue, modifier = Modifier.size(38.dp)) } }
-                    Spacer(Modifier.height(22.dp)); Text("Em que posso ajudar?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Converse, crie ideias e desenvolva projetos.", color = Color.LightGray, modifier = Modifier.padding(top = 8.dp))
+                Column(
+                    Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Surface(color = surface2, shape = CircleShape, modifier = Modifier.size(54.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AutoAwesome, "Doping AI", tint = accent, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text("Olá! Eu sou a Doping AI.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                    Text("O que vamos fazer hoje?", color = accent, fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Converse, pesquise, envie arquivos ou desenvolva uma ideia comigo.", color = Color.LightGray, fontSize = 14.sp, lineHeight = 21.sp)
                     Spacer(Modifier.height(22.dp))
-                    listOf("Explique um assunto de forma simples", "Ajude com uma ideia de aplicativo", "Crie um plano de estudos").forEach { suggestion ->
-                        OutlinedButton(onClick = { input = suggestion }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(suggestion, color = Color.White) }
+                    listOf(
+                        "Explique um assunto passo a passo",
+                        "Ajude a criar um aplicativo Android",
+                        "Pesquise informações atuais na internet"
+                    ).forEachIndexed { index, suggestion ->
+                        OutlinedButton(
+                            onClick = {
+                                input = suggestion
+                                if (index == 2) toolMode = "research"
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        ) {
+                            Icon(
+                                when (index) { 0 -> Icons.Default.Lightbulb; 1 -> Icons.Default.Code; else -> Icons.Default.Search },
+                                null, tint = accent
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(suggestion, modifier = Modifier.weight(1f))
+                            Icon(Icons.Default.ArrowOutward, null, tint = Color.LightGray, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(selected = toolMode == "research", onClick = { toolMode = if (toolMode == "research") "chat" else "research" }, label = { Text("Pesquisar") })
+                        FilterChip(selected = toolMode == "image", onClick = { toolMode = if (toolMode == "image") "chat" else "image" }, label = { Text("Criar imagem") })
                     }
                 }
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp),
+                    contentPadding = PaddingValues(top = 14.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     items(messages) { msg ->
-                        Row(horizontalArrangement = if (msg.role == "user") Arrangement.End else Arrangement.Start, modifier = Modifier.fillMaxWidth()) {
-                            Surface(color = if (msg.role == "user") Color(0xFF26364F) else panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(if (msg.role == "user") .88f else .96f)) {
-                                Column(Modifier.padding(15.dp)) {
-                                    Text(if (msg.role == "user") "Você" else "Doping AI", color = blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(5.dp)); Text(msg.content, color = Color.White, lineHeight = 22.sp)
-                                    if (msg.role == "assistant") TextButton(onClick = { onSpeak(msg.content, voiceRate, voicePitch) }) { Icon(Icons.Default.VolumeUp, null); Text("Ouvir") }
+                        if (msg.role == "user") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Surface(color = Color(0xFF30343A), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth(0.88f)) {
+                                    Text(msg.content, color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp), lineHeight = 22.sp)
+                                }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(color = surface2, shape = CircleShape, modifier = Modifier.size(28.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AutoAwesome, null, tint = accent, modifier = Modifier.size(17.dp)) }
+                                    }
+                                    Spacer(Modifier.width(9.dp))
+                                    Text("Doping AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(msg.content, color = Color(0xFFE5E7EB), lineHeight = 23.sp, fontSize = 15.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { onSpeak(msg.content, voiceRate, voicePitch) }) {
+                                        Icon(Icons.Default.VolumeUp, null, modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Ouvir")
+                                    }
+                                    TextButton(onClick = { onShare(msg.content) }) {
+                                        Icon(Icons.Default.Share, null, modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Compartilhar")
+                                    }
                                 }
                             }
                         }
                     }
-                    if (busy) item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Doping AI está pensando…", color = Color.LightGray) } }
+                    if (busy) {
+                        item {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                                CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = accent)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Preparando uma resposta...", color = Color.LightGray, fontSize = 13.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
