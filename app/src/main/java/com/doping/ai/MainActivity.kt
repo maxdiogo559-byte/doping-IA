@@ -110,13 +110,13 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Row { IconButton(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Icon(Icons.Default.Mic, "Falar", tint = blue) }; IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Anexar arquivo", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "research"; notice = "Modo de pesquisa web selecionado." }) { Icon(Icons.Default.Search, "Pesquisar na web", tint = Color.LightGray) }; IconButton(onClick = { toolMode = "image"; notice = "Modo de geração de imagem selecionado." }) { Icon(Icons.Default.Image, "Gerar imagem", tint = Color.LightGray) } }
                             FilledIconButton(onClick = {
-                                val question = input.trim() + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else ""
+                                val question = input.trim() + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else "" + if (attachedText.isNotBlank()) "\\n\\nConteúdo do arquivo anexado:\\n" + attachedText else ""
                                 if (question.isNotEmpty() && !busy) {
                                     val updated = messages + ChatMessage("user", question); messages = updated; input = ""; busy = true; notice = ""
                                     scope.launch {
                                         try {
-                                            val answer = withContext(Dispatchers.IO) { requestChat(updated, provider) }
-                                            messages = updated + ChatMessage("assistant", answer)
+                                            val answer = withContext(Dispatchers.IO) { when (toolMode) { "research" -> requestResearch(question); "image" -> requestImage(question); else -> requestChat(updated, provider, personality) } }
+                                            messages = updated + ChatMessage("assistant", answer)\n                                            attachedText = ""
                                             if (autoSpeak) onSpeak(answer)
                                         } catch (e: Exception) { notice = e.message ?: "Falha ao conversar com o servidor." }
                                         finally { busy = false }
@@ -132,7 +132,7 @@ private fun DopingApp(onSpeak: (String) -> Unit, onVoice: () -> Unit, onFile: (U
         ) { padding ->
             if (showSettings) {
                 Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                    Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)\n                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+                    Text("Configurações", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)\n                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)\n                    OutlinedTextField(value = personality, onValueChange = { personality = it }, label = { Text("Personalidade e instruções") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
                     Spacer(Modifier.height(18.dp))
                     Text("Provedor de IA", color = Color.White)
                     listOf("pollinations" to "IA gratuita automática", "gemini" to "Gemini (chave no servidor)", "openai" to "OpenAI (chave no servidor)").forEach { (id, label) ->
